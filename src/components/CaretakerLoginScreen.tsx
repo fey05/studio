@@ -1,13 +1,12 @@
-
 "use client"
 
 import React, { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Users, ArrowLeft } from 'lucide-react';
+import { Users, ArrowLeft, Shield } from 'lucide-react';
 
 interface CaretakerLoginScreenProps {
-  onLogin: () => void;
+  onLogin: (role: string) => void;
   onBack: () => void;
 }
 
@@ -19,9 +18,11 @@ export function CaretakerLoginScreen({ onLogin, onBack }: CaretakerLoginScreenPr
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (username === 'caretaker' && password === 'spark123') {
-      onLogin();
+      onLogin('caretaker');
+    } else if (username === 'admin' && password === 'spark123') {
+      onLogin('admin');
     } else {
-      setError('Invalid caretaker login.');
+      setError('Invalid login credentials.');
     }
   };
 
@@ -33,14 +34,16 @@ export function CaretakerLoginScreen({ onLogin, onBack }: CaretakerLoginScreenPr
 
       <div className="mb-8">
         <div className="w-20 h-20 rounded-2xl bg-accent/20 flex items-center justify-center mx-auto mb-4 border border-accent/30 glow-accent">
-          <Users className="size-10 text-accent" />
+          {username === 'admin' ? <Shield className="size-10 text-accent" /> : <Users className="size-10 text-accent" />}
         </div>
-        <h2 className="text-3xl font-bold tracking-tighter text-accent uppercase">Caretaker Login</h2>
+        <h2 className="text-3xl font-bold tracking-tighter text-accent uppercase">
+          {username === 'admin' ? 'Admin Login' : 'Caretaker Login'}
+        </h2>
       </div>
 
       <form onSubmit={handleLogin} className="w-full max-w-sm space-y-4" suppressHydrationWarning>
         <Input 
-          placeholder="Caretaker ID" 
+          placeholder="Username (caretaker or admin)" 
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           className="h-14 bg-card border-border rounded-xl text-lg text-center font-bold"

@@ -18,10 +18,12 @@ import { shareLocation } from '@/lib/firebase-utils';
 import { MapPin } from 'lucide-react';
 
 type Screen = 'user-selection' | 'blind-login' | 'caretaker-login' | 'intro' | 'landscape' | 'destination' | 'caretaker';
+type CaretakerRole = 'caretaker' | 'admin' | null;
 
 export default function Home() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('user-selection');
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [caretakerRole, setCaretakerRole] = useState<CaretakerRole>(null);
   const [showEmergency, setShowEmergency] = useState(false);
   const [status, setStatus] = useState('Welcome to S.P.A.R.K.');
   
@@ -153,6 +155,7 @@ export default function Home() {
 
     if (currentScreen === 'caretaker') {
       setCurrentScreen('user-selection');
+      setCaretakerRole(null);
       return;
     }
 
@@ -170,7 +173,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape ready.');
-      speak("Landscape mode. Left for AI Assistive Camera powered by OpenAI. Right for Maps Navigation powered by Google.");
+      speak("Landscape mode. Left for AI Assistive Camera: Powered by OpenAI. Right for Maps Navigation: Powered by Google.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
     }
@@ -213,9 +216,10 @@ export default function Home() {
 
         {currentScreen === 'caretaker-login' && (
           <CaretakerLoginScreen 
-            onLogin={() => {
+            onLogin={(role) => {
+              setCaretakerRole(role as CaretakerRole);
               setCurrentScreen('caretaker');
-              setStatus('Caretaker Dashboard');
+              setStatus(`${role === 'admin' ? 'Admin' : 'Caretaker'} Dashboard`);
             }}
             onBack={() => setCurrentScreen('user-selection')}
           />
@@ -229,7 +233,7 @@ export default function Home() {
           <div className="pt-16 pb-32 h-full">
             <MainLandscapeScreen 
               onOpenAI={() => {
-                speak("Opening AI Assistive Camera app.");
+                speak("Opening AI Assistive Camera: Powered by OpenAI.");
                 window.location.href = "openai://";
                 setTimeout(() => {
                   if (document.visibilityState === 'visible') {
@@ -261,7 +265,7 @@ export default function Home() {
         )}
 
         {currentScreen === 'caretaker' && (
-          <div className="pt-16 h-full"><CaretakerMode onBack={handleGoBack} /></div>
+          <div className="pt-16 h-full"><CaretakerMode role={caretakerRole || 'caretaker'} onBack={handleGoBack} /></div>
         )}
 
         {(currentScreen === 'landscape' || currentScreen === 'destination' || currentScreen === 'intro') && (

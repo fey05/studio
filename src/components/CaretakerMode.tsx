@@ -1,22 +1,33 @@
-
 "use client"
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { listenToLocation, LocationData } from '@/lib/firebase-utils';
 import { useSpeech } from '@/hooks/use-speech';
+import { USERS } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
-import { Search, Map, Users, MapPin, Radio, LayoutDashboard } from 'lucide-react';
+import { Search, Map, Users, MapPin, Radio, LayoutDashboard, Shield } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface CaretakerModeProps {
   onBack: () => void;
+  role: 'caretaker' | 'admin';
 }
 
-export function CaretakerMode({ onBack }: CaretakerModeProps) {
-  const [userId, setUserId] = useState('sample1');
+export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
+  // If role is caretaker, default to feyha. If admin, default to sample1.
+  const [userId, setUserId] = useState(role === 'caretaker' ? 'feyha' : 'sample1');
   const [userData, setUserData] = useState<LocationData | null>(null);
   const [isTracking, setIsTracking] = useState(false);
   const { speak } = useSpeech();
+
+  // Filter accessible users based on role
+  const accessibleUsers = useMemo(() => {
+    if (role === 'admin') {
+      return Object.values(USERS);
+    }
+    // Caretaker can only view feyha
+    return Object.values(USERS).filter(u => u.id === 'feyha');
+  }, [role]);
 
   // Handle Real-time Firebase Listening
   useEffect(() => {
@@ -24,10 +35,8 @@ export function CaretakerMode({ onBack }: CaretakerModeProps) {
     if (isTracking && userId) {
       speak("Tracking blind user location.");
       
-      // Attach the Firebase listener
       unsubscribe = listenToLocation(userId, (data) => {
         if (data && (!userData || data.timestamp !== userData.timestamp)) {
-          // If data is new, give audio feedback (optional, don't spam it)
           if (!userData) speak("The blind user’s current location has been identified.");
           setUserData(data);
         }
@@ -41,7 +50,6 @@ export function CaretakerMode({ onBack }: CaretakerModeProps) {
   const handleTrackToggle = () => {
     if (!isTracking) {
       setIsTracking(true);
-      // Feedback as requested
       speak(`Initializing real-time tracking for ${userId}`);
     } else {
       setIsTracking(false);
@@ -54,22 +62,29 @@ export function CaretakerMode({ onBack }: CaretakerModeProps) {
     <div className="h-full flex flex-col p-6 space-y-6 overflow-y-auto pb-24 bg-background">
       <div className="space-y-4">
         <h2 className="text-3xl font-black uppercase tracking-tighter text-accent flex items-center gap-3 glow-text-accent">
-          <LayoutDashboard className="size-8" /> Caretaker Portal
+          {role === 'admin' ? <Shield className="size-8" /> : <LayoutDashboard className="size-8" />} 
+          {role === 'admin' ? 'Admin Portal' : 'Caretaker Portal'}
         </h2>
         
         <div className="space-y-2">
           <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-70">
-            Select Account to Monitor
+            {role === 'admin' ? 'Select User Account' : 'Authorized Account: Faith'}
           </p>
           <div className="flex gap-2">
-            <Select value={userId} onValueChange={(val) => { setUserId(val); setIsTracking(false); setUserData(null); }}>
+            <Select 
+              value={userId} 
+              onValueChange={(val) => { setUserId(val); setIsTracking(false); setUserData(null); }}
+              disabled={role === 'caretaker'}
+            >
               <SelectTrigger className="h-14 bg-card border-border rounded-xl font-bold flex-1 text-lg">
                 <SelectValue placeholder="Select User" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="sample1">Sample User (sample1)</SelectItem>
-                <SelectItem value="feyha">Faith (feyha)</SelectItem>
-                <SelectItem value="respondent">Respondent (respondent)</SelectItem>
+                {accessibleUsers.map((user) => (
+                  <SelectItem key={user.id} value={user.id}>
+                    {user.blindName} ({user.id})
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Button 
@@ -139,7 +154,7 @@ export function CaretakerMode({ onBack }: CaretakerModeProps) {
               {isTracking ? 'Awaiting Data...' : 'System Ready'}
             </p>
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              {isTracking ? 'Listening for Firebase RTDB updates' : 'Select a user and tap track'}
+              {isTracking ? 'Listening for Firebase updates' : 'Select a user and tap track'}
             </p>
           </div>
         </div>
