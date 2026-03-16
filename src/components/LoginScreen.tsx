@@ -43,7 +43,11 @@ export function LoginScreen({ onLogin, onSelectCaretaker }: LoginScreenProps) {
         </p>
       </div>
 
-      <form onSubmit={handleLogin} className="w-full max-w-sm space-y-4">
+      <form 
+        onSubmit={handleLogin} 
+        className="w-full max-w-sm space-y-4"
+        suppressHydrationWarning
+      >
         <Input 
           placeholder="Username" 
           value={username}
