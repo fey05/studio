@@ -1,3 +1,4 @@
+
 import React, { useEffect } from 'react';
 import { UserProfile } from '@/lib/constants';
 import { Home, School, Hospital } from 'lucide-react';
@@ -10,7 +11,7 @@ interface DestinationChooserProps {
 
 export function DestinationChooser({ user, onSelect, speak }: DestinationChooserProps) {
   useEffect(() => {
-    speak("Choose destination. Press the left side of your screen if you want to go home. Press the middle of the screen if you want to go to P.C.L.U. Press the right side of the screen if you want to go to Agoo Family Hospital.");
+    speak("Google Maps Navigation Activated: Please choose your destination");
   }, [speak]);
 
   return (

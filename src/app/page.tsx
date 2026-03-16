@@ -75,7 +75,6 @@ export default function Home() {
           const data = await response.json();
           const addr = data.address;
           
-          // Filter out postal code as requested
           const parts = [
             addr.amenity || addr.building,
             addr.house_number,
@@ -119,7 +118,6 @@ export default function Home() {
       if (currentUser) handleNavigation(currentUser.csi);
     } else if (cmd.includes('call caretaker')) {
       triggerEmergency();
-      // Optional: auto-call after a short delay if it's hands-free
       setTimeout(() => {
         window.location.href = `tel:${EMERGENCY_NUMBER}`;
       }, 3000);
@@ -215,7 +213,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape ready.');
-      speak("Landscape mode. AI Assistive Camera: Powered by OpenAI. Maps Navigation: Powered by Google.");
+      speak("Landscape mode. Left side: AI Assistive Camera: Powered by OpenAI. Right side: Maps Navigation: Powered by Google.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
     }
@@ -276,7 +274,7 @@ export default function Home() {
           <div className="pt-16 pb-32 h-full">
             <MainLandscapeScreen 
               onOpenAI={() => {
-                speak("Opening AI Assistive Camera.");
+                speak("AI Assistive Camera: Powered by OpenAI.");
                 window.location.href = "openai://";
                 setTimeout(() => {
                   if (document.visibilityState === 'visible') {
