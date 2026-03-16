@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -118,12 +119,12 @@ export default function Home() {
           ].filter(Boolean);
 
           const fullAddress = parts.join(", ");
-          const report = `You are at: ${fullAddress}. Latitude ${latStr}, longitude ${lngStr}.`;
+          const report = `You are at: ${fullAddress}. Latitude ${latStr}, Longitude ${lngStr}.`;
           
           speak(report);
           setStatus(fullAddress);
         } catch (error) {
-          const report = `Location details unavailable. Latitude ${latStr}, longitude ${lngStr}.`;
+          const report = `Location details unavailable. Latitude ${latStr}, Longitude ${lngStr}.`;
           speak(report);
           setStatus(`Lat: ${latStr}, Lng: ${lngStr}`);
         }
@@ -226,7 +227,7 @@ export default function Home() {
         )}
 
         {currentScreen === 'intro' && (
-          <div className="pt-16"><IntroScreen user={currentUser} speak={speak} /></div>
+          <div className="pt-16 h-full"><IntroScreen user={currentUser} speak={speak} /></div>
         )}
 
         {currentScreen === 'landscape' && (

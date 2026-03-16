@@ -1,7 +1,7 @@
+
 import React from 'react';
 import { UserProfile } from '@/lib/constants';
 import { Play, MoveHorizontal } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 
 interface IntroScreenProps {
   user: UserProfile | null;
@@ -24,31 +24,33 @@ export function IntroScreen({ user, speak }: IntroScreenProps) {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full px-8 text-center portrait-only">
-      <div className="space-y-6">
-        <h2 className="text-4xl font-bold tracking-tight glow-text-primary uppercase">
-          {user ? `Welcome, ${user.blindName}` : 'Welcome'}
-        </h2>
-        
-        <p className="text-muted-foreground leading-relaxed font-medium">
-          Ready to begin? Tap the start button below for voice instructions.
-        </p>
-
-        <Button 
-          onClick={handleStart}
-          className="w-32 h-32 rounded-full bg-primary border-4 border-background flex flex-col items-center justify-center gap-2 glow-primary hover:bg-primary/90"
-        >
-          <Play className="size-10 fill-current" />
-          <span className="text-xs font-black tracking-widest uppercase">Start</span>
-        </Button>
-
-        <div className="pt-8 flex flex-col items-center animate-pulse-slow">
-          <MoveHorizontal className="size-12 text-accent mb-2" />
-          <p className="text-accent font-bold tracking-widest uppercase text-xs">
-            Rotate to Landscape
+    <div className="relative w-full h-full portrait-only">
+      <button 
+        onClick={handleStart}
+        className="w-full h-full bg-primary flex flex-col items-center justify-center gap-8 group active:bg-primary/90 transition-colors"
+        aria-label="Start Button - Tap anywhere on the screen"
+      >
+        <div className="space-y-4 text-center px-8">
+          <h2 className="text-4xl font-black tracking-tighter text-primary-foreground uppercase glow-text-primary">
+            {user ? `Welcome, ${user.blindName}` : 'Welcome to S.P.A.R.K.'}
+          </h2>
+          <p className="text-primary-foreground/70 font-bold uppercase tracking-widest text-sm">
+            Tap anywhere to hear instructions
           </p>
         </div>
-      </div>
+
+        <div className="w-48 h-48 rounded-full bg-primary-foreground/10 border-8 border-primary-foreground/30 flex flex-col items-center justify-center gap-2 group-active:scale-95 transition-transform shadow-2xl">
+          <Play className="size-20 text-primary-foreground fill-current" />
+          <span className="text-xl font-black tracking-[0.2em] uppercase text-primary-foreground">Start</span>
+        </div>
+
+        <div className="flex flex-col items-center animate-pulse-slow mt-4">
+          <MoveHorizontal className="size-16 text-primary-foreground mb-2" />
+          <p className="text-primary-foreground font-black tracking-widest uppercase text-sm">
+            Then Rotate to Landscape
+          </p>
+        </div>
+      </button>
     </div>
   );
 }
