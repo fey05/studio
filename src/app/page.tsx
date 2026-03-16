@@ -56,19 +56,36 @@ export default function Home() {
     }
     
     setStatus('Checking location...');
-    speak("Checking your coordinates. Please wait.");
+    speak("Checking your location. Please wait.");
 
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      async (position) => {
         const { latitude, longitude } = position.coords;
         const latStr = latitude.toFixed(6);
         const lngStr = longitude.toFixed(6);
         
-        // In a real app we'd use a reverse geocoding API here.
-        // For the prototype, we report coordinates and general area.
-        const report = `You are currently at latitude ${latStr} and longitude ${lngStr}.`;
-        speak(report);
-        setStatus(report);
+        try {
+          // Use OpenStreetMap Nominatim for free reverse geocoding
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
+            { headers: { 'Accept-Language': 'en' } }
+          );
+          const data = await response.json();
+          
+          // Extract a friendly name from address details
+          const addr = data.address;
+          const placeName = addr.road || addr.suburb || addr.neighbourhood || addr.city || addr.town || addr.amenity || "an unknown location";
+          const area = addr.city || addr.town || addr.village || addr.province || "";
+          
+          const report = `You are currently at ${placeName} ${area ? 'in ' + area : ''}. Latitude ${latStr}, longitude ${lngStr}.`;
+          speak(report);
+          setStatus(report);
+        } catch (error) {
+          // Fallback if geocoding fails
+          const report = `You are currently at latitude ${latStr} and longitude ${lngStr}.`;
+          speak(report);
+          setStatus(report);
+        }
       },
       (error) => {
         speak("Unable to retrieve location. Please check your GPS settings.");
@@ -132,7 +149,7 @@ export default function Home() {
         />
       )}
 
-      <main className="w-full h-full pt-16 pb-12 overflow-hidden" suppressHydrationWarning>
+      <main className="w-full h-full pt-16 pb-32 overflow-hidden" suppressHydrationWarning>
         {currentScreen === 'login' && (
           <LoginScreen onLogin={handleLogin} onSelectCaretaker={() => setCurrentScreen('caretaker')} />
         )}
@@ -198,18 +215,18 @@ export default function Home() {
           <LocationSharingMode user={currentUser} onBack={handleGoBack} />
         )}
 
-        {/* WHERE AM I BUTTON - Fixed position above status bar */}
+        {/* WHERE AM I BUTTON - Fixed high-visibility tactile zone at the bottom */}
         {(currentScreen === 'landscape' || currentScreen === 'destination' || currentScreen === 'intro') && (
           <button 
             onClick={handleWhereAmI}
-            className="absolute bottom-12 left-0 right-0 h-16 bg-accent text-accent-foreground font-black text-2xl uppercase tracking-tighter border-t-2 border-white/20 flex items-center justify-center gap-3 active:bg-white active:text-black z-30 transition-colors"
+            className="absolute bottom-12 left-0 right-0 h-20 bg-accent text-accent-foreground font-black text-3xl uppercase tracking-tighter border-t-2 border-white/30 flex items-center justify-center gap-4 active:bg-white active:text-black z-30 transition-colors shadow-[0_-4px_15px_rgba(0,0,0,0.4)]"
           >
-            <MapPin className="size-8" /> Where Am I?
+            <MapPin className="size-10" /> Where Am I?
           </button>
         )}
 
         {currentScreen === 'intro' && (
-          <div className="absolute bottom-32 left-0 right-0 flex justify-center gap-4 px-4 z-10">
+          <div className="absolute bottom-36 left-0 right-0 flex justify-center gap-4 px-4 z-10">
              <button 
               onClick={() => setCurrentScreen('location-sharing')}
               className="flex items-center gap-2 bg-secondary px-4 py-3 rounded-lg border border-border text-sm"
