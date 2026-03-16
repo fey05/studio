@@ -26,9 +26,6 @@ export function MainLandscapeScreen({ onOpenAI, onOpenMaps }: MainLandscapeScree
             Powered by OpenAI
           </p>
         </div>
-        <p className="text-primary/60 text-sm font-bold tracking-widest uppercase opacity-80 mt-4">
-          Left Side
-        </p>
       </button>
 
       {/* RIGHT HALF: NAVIGATION */}
@@ -48,9 +45,6 @@ export function MainLandscapeScreen({ onOpenAI, onOpenMaps }: MainLandscapeScree
             Powered by Google
           </p>
         </div>
-        <p className="text-accent/60 text-sm font-bold tracking-widest uppercase opacity-80 mt-4">
-          Right Side
-        </p>
       </button>
     </div>
   );
