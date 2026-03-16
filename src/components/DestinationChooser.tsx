@@ -14,41 +14,41 @@ export function DestinationChooser({ user, onSelect, speak }: DestinationChooser
   }, [speak]);
 
   return (
-    <div className="flex w-full h-full landscape-only overflow-hidden">
+    <div className="flex w-full h-full landscape:flex hidden overflow-hidden">
       {/* LEFT ZONE: HOME */}
       <button 
         onClick={() => onSelect(user.home)}
-        className="flex-1 flex flex-col items-center justify-center p-4 bg-primary/10 hover:bg-primary/20 border-r-2 border-border transition-all group active:bg-primary/30"
+        className="flex-1 flex flex-col items-center justify-center p-6 bg-primary/10 hover:bg-primary/20 border-r-4 border-border/40 transition-all group active:bg-primary/30"
       >
-        <div className="w-24 h-24 rounded-full bg-primary/20 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform glow-primary border-4 border-primary/40">
-          <Home className="size-12 text-primary" />
+        <div className="w-28 h-28 rounded-full bg-primary/20 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform glow-primary border-4 border-primary/40">
+          <Home className="size-16 text-primary" />
         </div>
         <span className="text-4xl font-black uppercase tracking-tighter text-primary">HOME</span>
-        <p className="mt-2 text-[10px] font-bold tracking-widest uppercase opacity-60">Left Side</p>
+        <p className="mt-2 text-sm font-bold tracking-widest uppercase opacity-60">Left Side</p>
       </button>
 
       {/* MIDDLE ZONE: PCLU */}
       <button 
         onClick={() => onSelect(user.pclu)}
-        className="flex-1 flex flex-col items-center justify-center p-4 bg-accent/10 hover:bg-accent/20 border-r-2 border-border transition-all group active:bg-accent/30"
+        className="flex-1 flex flex-col items-center justify-center p-6 bg-accent/10 hover:bg-accent/20 border-r-4 border-border/40 transition-all group active:bg-accent/30"
       >
-        <div className="w-24 h-24 rounded-full bg-accent/20 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform glow-accent border-4 border-accent/40">
-          <School className="size-12 text-accent" />
+        <div className="w-28 h-28 rounded-full bg-accent/20 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform glow-accent border-4 border-accent/40">
+          <School className="size-16 text-accent" />
         </div>
-        <span className="text-4xl font-black uppercase tracking-tighter text-accent text-center">P.C.L.U.</span>
-        <p className="mt-2 text-[10px] font-bold tracking-widest uppercase opacity-60">Middle Side</p>
+        <span className="text-4xl font-black uppercase tracking-tighter text-accent text-center leading-none">P.C.L.U.</span>
+        <p className="mt-2 text-sm font-bold tracking-widest uppercase opacity-60">Middle</p>
       </button>
 
       {/* RIGHT ZONE: HOSPITAL */}
       <button 
         onClick={() => onSelect(user.csi)}
-        className="flex-1 flex flex-col items-center justify-center p-4 bg-destructive/10 hover:bg-destructive/20 transition-all group active:bg-destructive/30"
+        className="flex-1 flex flex-col items-center justify-center p-6 bg-destructive/10 hover:bg-destructive/20 transition-all group active:bg-destructive/30"
       >
-        <div className="w-24 h-24 rounded-full bg-destructive/20 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform shadow-[0_0_20px_rgba(239,68,68,0.4)] border-4 border-destructive/40">
-          <Hospital className="size-12 text-destructive" />
+        <div className="w-28 h-28 rounded-full bg-destructive/20 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform shadow-[0_0_20px_rgba(239,68,68,0.4)] border-4 border-destructive/40">
+          <Hospital className="size-16 text-destructive" />
         </div>
         <span className="text-4xl font-black uppercase tracking-tighter text-destructive text-center leading-none">HOSPITAL</span>
-        <p className="mt-2 text-[10px] font-bold tracking-widest uppercase opacity-60">Right Side</p>
+        <p className="mt-2 text-sm font-bold tracking-widest uppercase opacity-60">Right Side</p>
       </button>
     </div>
   );

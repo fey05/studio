@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -15,7 +14,7 @@ import { CaretakerMode } from '@/components/CaretakerMode';
 import { LocationSharingMode } from '@/components/LocationSharingMode';
 import { TopBar } from '@/components/TopBar';
 import { StatusBar } from '@/components/StatusBar';
-import { ShieldAlert, UserCog, MapPin } from 'lucide-react';
+import { MapPin, ShieldAlert, UserCog } from 'lucide-react';
 
 type Screen = 'login' | 'intro' | 'landscape' | 'camera' | 'destination' | 'caretaker' | 'location-sharing';
 
@@ -50,6 +49,34 @@ export default function Home() {
     speak("Emergency activated. Left side calls emergency contact. Right side cancels.");
   };
 
+  const handleWhereAmI = () => {
+    if (!navigator.geolocation) {
+      speak("Location services are not supported on this device.");
+      return;
+    }
+    
+    setStatus('Checking location...');
+    speak("Checking your coordinates. Please wait.");
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        const latStr = latitude.toFixed(6);
+        const lngStr = longitude.toFixed(6);
+        
+        // In a real app we'd use a reverse geocoding API here.
+        // For the prototype, we report coordinates and general area.
+        const report = `You are currently at latitude ${latStr} and longitude ${lngStr}.`;
+        speak(report);
+        setStatus(report);
+      },
+      (error) => {
+        speak("Unable to retrieve location. Please check your GPS settings.");
+        setStatus("Location retrieval failed.");
+      }
+    );
+  };
+
   const handleLogin = (user: UserProfile | null) => {
     setCurrentUser(user);
     setCurrentScreen('intro');
@@ -82,23 +109,12 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape mode active.');
-      speak("Landscape mode activated. Press the left side of your screen to activate ChatGPT, or press the right side of your screen to activate Google Maps navigation.");
+      speak("Landscape mode activated. Press the left side of your screen to open ChatGPT, or press the right side of your screen to open Navigation.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
       setStatus('Portrait mode active.');
     }
   }, [orientation, currentScreen, speak]);
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        speak("Returned to S.P.A.R.K system.");
-        setStatus('App focused.');
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
-  }, [speak]);
 
   return (
     <div 
@@ -128,14 +144,11 @@ export default function Home() {
         {currentScreen === 'landscape' && (
           <MainLandscapeScreen 
             onOpenAI={() => {
-              setStatus('Opening ChatGPT app...');
+              setStatus('Opening ChatGPT...');
               speak("Opening ChatGPT app.");
-              // Attempt to open the native app using its URL scheme
               window.location.href = "openai://";
-              // Fallback after a short delay if the app isn't installed
               setTimeout(() => {
                 if (document.visibilityState === 'visible') {
-                  setStatus('App not found. Opening web version.');
                   window.open("https://chatgpt.com", "_blank");
                 }
               }, 2000);
@@ -144,7 +157,7 @@ export default function Home() {
               if (currentUser) {
                 setCurrentScreen('destination');
               } else {
-                setStatus('Opening Google Maps app...');
+                setStatus('Opening Google Maps...');
                 speak("Opening Google Maps.");
                 window.location.href = "googlemaps://";
                 setTimeout(() => {
@@ -165,8 +178,7 @@ export default function Home() {
           <DestinationChooser 
             user={currentUser!} 
             onSelect={(dest) => {
-              speak(`Opening navigation to ${dest.name}`);
-              // Attempt deep link to Google Maps app for walking directions
+              speak(`Navigating to ${dest.name}`);
               window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
               setTimeout(() => {
                 if (document.visibilityState === 'visible') {
@@ -186,19 +198,29 @@ export default function Home() {
           <LocationSharingMode user={currentUser} onBack={handleGoBack} />
         )}
 
+        {/* WHERE AM I BUTTON - Fixed position above status bar */}
+        {(currentScreen === 'landscape' || currentScreen === 'destination' || currentScreen === 'intro') && (
+          <button 
+            onClick={handleWhereAmI}
+            className="absolute bottom-12 left-0 right-0 h-16 bg-accent text-accent-foreground font-black text-2xl uppercase tracking-tighter border-t-2 border-white/20 flex items-center justify-center gap-3 active:bg-white active:text-black z-30 transition-colors"
+          >
+            <MapPin className="size-8" /> Where Am I?
+          </button>
+        )}
+
         {currentScreen === 'intro' && (
-          <div className="absolute bottom-16 left-0 right-0 flex justify-center gap-4 px-4 z-10">
+          <div className="absolute bottom-32 left-0 right-0 flex justify-center gap-4 px-4 z-10">
              <button 
               onClick={() => setCurrentScreen('location-sharing')}
               className="flex items-center gap-2 bg-secondary px-4 py-3 rounded-lg border border-border text-sm"
             >
-              <MapPin className="size-4" /> Share My Location
+              <MapPin className="size-4" /> Share Location
             </button>
             <button 
               onClick={() => setCurrentScreen('caretaker')}
               className="flex items-center gap-2 bg-secondary px-4 py-3 rounded-lg border border-border text-sm"
             >
-              <UserCog className="size-4" /> Caretaker Mode
+              <UserCog className="size-4" /> Caretaker
             </button>
           </div>
         )}
