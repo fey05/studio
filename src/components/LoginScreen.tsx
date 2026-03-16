@@ -32,6 +32,7 @@ export function LoginScreen({ onLogin, onSelectCaretaker }: LoginScreenProps) {
     <div 
       className="flex flex-col items-center justify-center h-full px-8 text-center bg-background"
       onDoubleClick={handleDoubleClick}
+      suppressHydrationWarning
     >
       <div className="mb-8">
         <div className="w-20 h-20 rounded-2xl bg-primary/20 flex items-center justify-center mx-auto mb-4 border border-primary/30 glow-primary">
@@ -53,6 +54,7 @@ export function LoginScreen({ onLogin, onSelectCaretaker }: LoginScreenProps) {
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           className="h-14 bg-card border-border rounded-xl text-lg text-center"
+          suppressHydrationWarning
         />
         <Input 
           type="password"
@@ -60,6 +62,7 @@ export function LoginScreen({ onLogin, onSelectCaretaker }: LoginScreenProps) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className="h-14 bg-card border-border rounded-xl text-lg text-center"
+          suppressHydrationWarning
         />
         <Button className="w-full h-14 rounded-xl text-xl font-bold bg-primary text-primary-foreground hover:bg-primary/90 glow-primary">
           LOGIN

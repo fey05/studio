@@ -105,6 +105,7 @@ export default function Home() {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onContextMenu={(e) => e.preventDefault()}
+      suppressHydrationWarning
     >
       {currentScreen !== 'login' && (
         <TopBar 
