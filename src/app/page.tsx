@@ -105,7 +105,6 @@ export default function Home() {
           const data = await response.json();
           const addr = data.address;
           
-          // Filter out postal code (postcode) as requested
           const parts = [
             addr.amenity || addr.building,
             addr.house_number,
@@ -117,7 +116,6 @@ export default function Home() {
           ].filter(Boolean);
 
           const fullAddress = parts.join(", ");
-          // Updated report format to explicitly say Latitude and Longitude
           const report = `You are at: ${fullAddress}. Latitude ${latStr}, longitude ${lngStr}.`;
           
           speak(report);
@@ -172,7 +170,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape ready.');
-      speak("Landscape mode. Left for ChatGPT. Right for Maps.");
+      speak("Landscape mode. Left for AI Assistive Camera powered by OpenAI. Right for Maps Navigation powered by Google.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
     }
@@ -231,7 +229,7 @@ export default function Home() {
           <div className="pt-16 pb-32 h-full">
             <MainLandscapeScreen 
               onOpenAI={() => {
-                speak("Opening ChatGPT app.");
+                speak("Opening AI Assistive Camera app.");
                 window.location.href = "openai://";
                 setTimeout(() => {
                   if (document.visibilityState === 'visible') {
