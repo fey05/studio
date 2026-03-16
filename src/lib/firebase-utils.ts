@@ -4,6 +4,7 @@ import { getDatabase, ref, set, onValue, serverTimestamp, get } from 'firebase/d
 
 /**
  * PASTE YOUR FIREBASE CONFIG HERE
+ * You can get this from your Firebase Console -> Project Settings -> General -> Web Apps
  */
 const firebaseConfig = {
   apiKey: "YOUR_API_KEY",
@@ -18,10 +19,15 @@ const firebaseConfig = {
 // Initialize Firebase
 let db: any = null;
 try {
-  const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
-  db = getDatabase(app);
+  // Only attempt to initialize if the config is filled in
+  if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
+    const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+    db = getDatabase(app);
+  } else {
+    console.warn("Firebase Config not provided. System is running in Prototype Mock Mode.");
+  }
 } catch (e) {
-  console.warn("Firebase not initialized. Using local mock simulation.");
+  console.warn("Firebase initialization failed:", e);
 }
 
 export type LocationData = {
@@ -36,10 +42,12 @@ export type LocationData = {
 
 /**
  * Updates the user's location in Firebase RTDB.
+ * Used by the Blind User's device to push coordinates.
  */
 export async function shareLocation(data: LocationData) {
   if (!db) {
-    console.log("Mock shareLocation:", data);
+    // If no Firebase config, simulate a console log for debugging
+    console.log("PROTOTYPE MOCK - Sharing Location:", data);
     return;
   }
   const userRef = ref(db, 'blind_users/' + data.userId);
@@ -49,15 +57,17 @@ export async function shareLocation(data: LocationData) {
       timestamp: serverTimestamp()
     });
   } catch (err) {
-    console.error("Firebase write error:", err);
+    console.error("Firebase Sync Error:", err);
   }
 }
 
 /**
  * Listens for real-time updates for a specific user ID.
+ * Used by the Caretaker Dashboard to see the Blind User move.
  */
 export function listenToLocation(userId: string, callback: (data: LocationData | null) => void) {
   if (!db) {
+    // Mock simulation for prototype demonstration without active Firebase
     const mockInterval = setInterval(() => {
       callback({
         userId,
@@ -78,6 +88,9 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
   });
 }
 
+/**
+ * One-time fetch of the latest known location.
+ */
 export async function fetchLocation(userId: string) {
   if (!db) return null;
   const userRef = ref(db, 'blind_users/' + userId);
