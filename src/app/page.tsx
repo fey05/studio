@@ -14,7 +14,7 @@ import { CaretakerMode } from '@/components/CaretakerMode';
 import { LocationSharingMode } from '@/components/LocationSharingMode';
 import { TopBar } from '@/components/TopBar';
 import { StatusBar } from '@/components/StatusBar';
-import { MapPin, ShieldAlert, UserCog } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 
 type Screen = 'login' | 'intro' | 'landscape' | 'camera' | 'destination' | 'caretaker' | 'location-sharing';
 
@@ -55,8 +55,8 @@ export default function Home() {
       return;
     }
     
-    setStatus('Checking location...');
-    speak("Checking your location with high accuracy. Please wait.");
+    setStatus('Checking precise location...');
+    speak("Checking your exact location. Please stay still.");
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -65,40 +65,44 @@ export default function Home() {
         const lngStr = longitude.toFixed(6);
         
         try {
-          // Use OpenStreetMap Nominatim for free reverse geocoding
           const response = await fetch(
             `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
             { headers: { 'Accept-Language': 'en' } }
           );
           const data = await response.json();
-          
-          // Extract a friendly name from address details
           const addr = data.address;
-          const street = addr.road || addr.suburb || addr.neighbourhood || addr.amenity || "";
-          const city = addr.city || addr.town || addr.village || "";
-          const county = addr.county || addr.province || "";
           
-          let locationName = street;
-          if (city) locationName += (locationName ? ", " : "") + city;
-          if (!locationName) locationName = "an unknown location";
+          // Construct full address details
+          const parts = [
+            addr.amenity || addr.building,
+            addr.house_number,
+            addr.road,
+            addr.neighbourhood || addr.suburb || addr.village,
+            addr.city || addr.town,
+            addr.county,
+            addr.state,
+            addr.postcode,
+            addr.country
+          ].filter(Boolean);
 
-          const report = `You are at ${locationName}. Coordinates are latitude ${latStr} and longitude ${lngStr}. Accuracy is within ${Math.round(accuracy)} meters.`;
+          const fullAddress = parts.join(", ");
+          const report = `You are at: ${fullAddress}. Your exact coordinates are latitude ${latStr} and longitude ${lngStr}. The accuracy is within ${Math.round(accuracy)} meters.`;
+          
           speak(report);
-          setStatus(report);
+          setStatus(fullAddress);
         } catch (error) {
-          // Fallback if geocoding fails
-          const report = `Location name unavailable. You are at latitude ${latStr} and longitude ${lngStr}.`;
+          const report = `Unable to fetch address details. You are at latitude ${latStr} and longitude ${lngStr}. Accuracy is within ${Math.round(accuracy)} meters.`;
           speak(report);
-          setStatus(report);
+          setStatus(`Lat: ${latStr}, Lng: ${lngStr}`);
         }
       },
       (error) => {
-        speak("Unable to retrieve location. Please check your GPS settings and ensure you have a clear view of the sky.");
-        setStatus("Location retrieval failed.");
+        speak("Location retrieval failed. Please ensure GPS is enabled and you have a clear view of the sky.");
+        setStatus("GPS failed.");
       },
       {
         enableHighAccuracy: true,
-        timeout: 10000,
+        timeout: 15000,
         maximumAge: 0
       }
     );
@@ -107,7 +111,7 @@ export default function Home() {
   const handleLogin = (user: UserProfile | null) => {
     setCurrentUser(user);
     setCurrentScreen('intro');
-    setStatus('Logged in successfully.');
+    setStatus('Logged in.');
   };
 
   const handleGoBack = () => {
@@ -135,11 +139,10 @@ export default function Home() {
   useEffect(() => {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
-      setStatus('Landscape mode active.');
-      speak("Landscape mode activated. Press the left side for ChatGPT, or press the right side for Maps.");
+      setStatus('Landscape ready.');
+      speak("Landscape mode. Left for ChatGPT. Right for Maps.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
-      setStatus('Portrait mode active.');
     }
   }, [orientation, currentScreen, speak]);
 
@@ -171,8 +174,7 @@ export default function Home() {
         {currentScreen === 'landscape' && (
           <MainLandscapeScreen 
             onOpenAI={() => {
-              setStatus('Opening ChatGPT...');
-              speak("Opening ChatGPT app.");
+              speak("Opening ChatGPT.");
               window.location.href = "openai://";
               setTimeout(() => {
                 if (document.visibilityState === 'visible') {
@@ -184,7 +186,6 @@ export default function Home() {
               if (currentUser) {
                 setCurrentScreen('destination');
               } else {
-                setStatus('Opening Google Maps...');
                 speak("Opening Google Maps.");
                 window.location.href = "googlemaps://";
                 setTimeout(() => {
@@ -225,7 +226,7 @@ export default function Home() {
           <LocationSharingMode user={currentUser} onBack={handleGoBack} />
         )}
 
-        {/* WHERE AM I BUTTON - High-accuracy tactile zone */}
+        {/* Tactile Where Am I button */}
         {(currentScreen === 'landscape' || currentScreen === 'destination' || currentScreen === 'intro') && (
           <button 
             onClick={handleWhereAmI}
@@ -233,23 +234,6 @@ export default function Home() {
           >
             <MapPin className="size-10" /> Where Am I?
           </button>
-        )}
-
-        {currentScreen === 'intro' && (
-          <div className="absolute bottom-36 left-0 right-0 flex justify-center gap-4 px-4 z-10">
-             <button 
-              onClick={() => setCurrentScreen('location-sharing')}
-              className="flex items-center gap-2 bg-secondary px-4 py-3 rounded-lg border border-border text-sm"
-            >
-              <MapPin className="size-4" /> Share Location
-            </button>
-            <button 
-              onClick={() => setCurrentScreen('caretaker')}
-              className="flex items-center gap-2 bg-secondary px-4 py-3 rounded-lg border border-border text-sm"
-            >
-              <UserCog className="size-4" /> Caretaker
-            </button>
-          </div>
         )}
       </main>
 
@@ -261,7 +245,6 @@ export default function Home() {
           onCancel={() => {
             setShowEmergency(false);
             speak("Emergency cancelled.");
-            setStatus("Ready.");
           }}
         />
       )}
