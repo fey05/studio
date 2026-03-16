@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -81,7 +82,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape mode active.');
-      speak("Landscape mode activated. Press the left side of your screen to activate AI assistance, or press the right side of your screen to activate Google Maps navigation.");
+      speak("Landscape mode activated. Press the left side of your screen to activate ChatGPT, or press the right side of your screen to activate Google Maps navigation.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
       setStatus('Portrait mode active.');
@@ -127,17 +128,30 @@ export default function Home() {
         {currentScreen === 'landscape' && (
           <MainLandscapeScreen 
             onOpenAI={() => {
-              setStatus('Opening ChatGPT...');
+              setStatus('Opening ChatGPT app...');
               speak("Opening ChatGPT app.");
-              window.open("https://chatgpt.com", "_blank");
+              // Attempt to open the native app using its URL scheme
+              window.location.href = "openai://";
+              // Fallback after a short delay if the app isn't installed
+              setTimeout(() => {
+                if (document.visibilityState === 'visible') {
+                  setStatus('App not found. Opening web version.');
+                  window.open("https://chatgpt.com", "_blank");
+                }
+              }, 2000);
             }}
             onOpenMaps={() => {
               if (currentUser) {
                 setCurrentScreen('destination');
               } else {
-                setStatus('Opening Google Maps...');
+                setStatus('Opening Google Maps app...');
                 speak("Opening Google Maps.");
-                window.open("https://www.google.com/maps", "_blank");
+                window.location.href = "googlemaps://";
+                setTimeout(() => {
+                   if (document.visibilityState === 'visible') {
+                    window.open("https://www.google.com/maps", "_blank");
+                  }
+                }, 2000);
               }
             }}
           />
@@ -152,7 +166,13 @@ export default function Home() {
             user={currentUser!} 
             onSelect={(dest) => {
               speak(`Opening navigation to ${dest.name}`);
-              window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest.value)}&travelmode=walking`, "_blank");
+              // Attempt deep link to Google Maps app for walking directions
+              window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
+              setTimeout(() => {
+                if (document.visibilityState === 'visible') {
+                   window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest.value)}&travelmode=walking`, "_blank");
+                }
+              }, 2000);
             }}
             speak={speak}
           />
