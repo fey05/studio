@@ -1,4 +1,3 @@
-
 "use client"
 
 import React from 'react';
@@ -18,8 +17,8 @@ export function UserSelectionScreen({ onSelectBlind, onSelectCaretaker }: UserSe
           <Smartphone className="size-12 text-primary" />
         </div>
         <h1 className="text-4xl font-black tracking-tighter glow-text-primary">S.P.A.R.K.</h1>
-        <p className="text-muted-foreground text-xs font-bold tracking-[0.3em] mt-2 uppercase">
-          Smart Portable Assistive System
+        <p className="text-muted-foreground text-[10px] font-black tracking-[0.2em] mt-2 uppercase max-w-[280px] leading-relaxed">
+          SMART PORTABLE ASSISTIVE RANGE-SENSING KIT
         </p>
       </div>
 
