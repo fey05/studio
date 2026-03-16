@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState } from 'react';
@@ -28,7 +27,7 @@ export function LoginScreen({ onLogin, onBack }: LoginScreenProps) {
   };
 
   const handleDoubleClick = () => {
-    onLogin(USERS.sample1); // Skip login to sample user
+    onLogin(USERS.guest); // Skip login to Guest account
   };
 
   return (
@@ -75,7 +74,7 @@ export function LoginScreen({ onLogin, onBack }: LoginScreenProps) {
       </form>
 
       <div className="mt-12 space-y-4 text-[10px] font-black uppercase tracking-widest text-muted-foreground/40">
-        <p>Double-tap to skip login (Prototype Mode)</p>
+        <p>Double-tap to skip login (Guest Mode)</p>
       </div>
     </div>
   );
