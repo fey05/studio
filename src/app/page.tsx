@@ -55,14 +55,14 @@ export default function Home() {
       return;
     }
     
-    setStatus('Checking precise location...');
-    speak("Checking your exact location. Please stay still.");
+    setStatus('Checking location...');
+    speak("Checking your location. Please stay still.");
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        const { latitude, longitude, accuracy } = position.coords;
-        const latStr = latitude.toFixed(6);
-        const lngStr = longitude.toFixed(6);
+        const { latitude, longitude } = position.coords;
+        const latStr = latitude.toFixed(2);
+        const lngStr = longitude.toFixed(2);
         
         try {
           const response = await fetch(
@@ -72,7 +72,7 @@ export default function Home() {
           const data = await response.json();
           const addr = data.address;
           
-          // Construct full address details
+          // Construct address details excluding postal code
           const parts = [
             addr.amenity || addr.building,
             addr.house_number,
@@ -81,23 +81,22 @@ export default function Home() {
             addr.city || addr.town,
             addr.county,
             addr.state,
-            addr.postcode,
             addr.country
           ].filter(Boolean);
 
           const fullAddress = parts.join(", ");
-          const report = `You are at: ${fullAddress}. Your exact coordinates are latitude ${latStr} and longitude ${lngStr}. The accuracy is within ${Math.round(accuracy)} meters.`;
+          const report = `You are at: ${fullAddress}. Your coordinates are latitude ${latStr} and longitude ${lngStr}.`;
           
           speak(report);
           setStatus(fullAddress);
         } catch (error) {
-          const report = `Unable to fetch address details. You are at latitude ${latStr} and longitude ${lngStr}. Accuracy is within ${Math.round(accuracy)} meters.`;
+          const report = `Unable to fetch address details. You are at latitude ${latStr} and longitude ${lngStr}.`;
           speak(report);
           setStatus(`Lat: ${latStr}, Lng: ${lngStr}`);
         }
       },
       (error) => {
-        speak("Location retrieval failed. Please ensure GPS is enabled and you have a clear view of the sky.");
+        speak("Location retrieval failed. Please ensure GPS is enabled.");
         setStatus("GPS failed.");
       },
       {
@@ -174,7 +173,7 @@ export default function Home() {
         {currentScreen === 'landscape' && (
           <MainLandscapeScreen 
             onOpenAI={() => {
-              speak("Opening ChatGPT.");
+              speak("Opening ChatGPT app.");
               window.location.href = "openai://";
               setTimeout(() => {
                 if (document.visibilityState === 'visible') {
@@ -186,7 +185,7 @@ export default function Home() {
               if (currentUser) {
                 setCurrentScreen('destination');
               } else {
-                speak("Opening Google Maps.");
+                speak("Opening Google Maps app.");
                 window.location.href = "googlemaps://";
                 setTimeout(() => {
                    if (document.visibilityState === 'visible') {
