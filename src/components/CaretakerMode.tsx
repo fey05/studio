@@ -14,29 +14,31 @@ interface CaretakerModeProps {
 }
 
 export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
-  // If role is caretaker, default to feyha. If admin, default to sample1.
-  const [userId, setUserId] = useState(role === 'caretaker' ? 'feyha' : 'sample1');
+  // If role is caretaker, default to feyha. If admin, default to sample2 (Sample User One).
+  const [userId, setUserId] = useState(role === 'caretaker' ? 'feyha' : 'sample2');
   const [userData, setUserData] = useState<LocationData | null>(null);
   const [isTracking, setIsTracking] = useState(false);
   const { speak } = useSpeech();
 
   // Filter accessible users based on role
   const accessibleUsers = useMemo(() => {
+    const allUsers = Object.values(USERS);
     if (role === 'admin') {
-      return Object.values(USERS);
+      return allUsers;
     }
     // Caretaker can only view feyha
-    return Object.values(USERS).filter(u => u.id === 'feyha');
+    return allUsers.filter(u => u.id === 'feyha');
   }, [role]);
 
   // Handle Real-time Firebase Listening
   useEffect(() => {
     let unsubscribe: () => void;
     if (isTracking && userId) {
-      speak("Tracking blind user location.");
+      // User requested to remove "Tracking blind user location" announcement
       
       unsubscribe = listenToLocation(userId, (data) => {
         if (data && (!userData || data.timestamp !== userData.timestamp)) {
+          // Keep the identified announcement as it is useful for confirmation
           if (!userData) speak("The blind user’s current location has been identified.");
           setUserData(data);
         }
@@ -50,7 +52,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const handleTrackToggle = () => {
     if (!isTracking) {
       setIsTracking(true);
-      speak(`Initializing real-time tracking for ${userId}`);
+      // Removed announcement here as well to keep it quiet
     } else {
       setIsTracking(false);
       speak("Tracking paused.");
@@ -61,10 +63,12 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   return (
     <div className="h-full flex flex-col p-6 space-y-6 overflow-y-auto pb-24 bg-background">
       <div className="space-y-4">
-        <h2 className="text-3xl font-black uppercase tracking-tighter text-accent flex items-center gap-3 glow-text-accent">
-          {role === 'admin' ? <Shield className="size-8" /> : <LayoutDashboard className="size-8" />} 
-          {role === 'admin' ? 'Admin Portal' : 'Caretaker Portal'}
-        </h2>
+        <div className="flex justify-between items-center">
+          <h2 className="text-3xl font-black uppercase tracking-tighter text-accent flex items-center gap-3 glow-text-accent">
+            {role === 'admin' ? <Shield className="size-8" /> : <LayoutDashboard className="size-8" />} 
+            {role === 'admin' ? 'Admin Portal' : 'Caretaker Portal'}
+          </h2>
+        </div>
         
         <div className="space-y-2">
           <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-70">
