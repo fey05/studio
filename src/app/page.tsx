@@ -1,9 +1,10 @@
 
 "use client"
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSpeech } from '@/hooks/use-speech';
 import { useOrientation } from '@/hooks/use-orientation';
+import { useVoiceCommands } from '@/hooks/use-voice-commands';
 import { USERS, UserProfile, EMERGENCY_NUMBER } from '@/lib/constants';
 import { LoginScreen } from '@/components/LoginScreen';
 import { CaretakerLoginScreen } from '@/components/CaretakerLoginScreen';
@@ -32,60 +33,26 @@ export default function Home() {
   const orientation = useOrientation();
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
-  // Automatic Background Location Tracking for Blind User
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    
-    if (currentUser && currentScreen !== 'user-selection' && currentScreen !== 'blind-login') {
-      const track = () => {
-        if (!navigator.geolocation) return;
-        
-        navigator.geolocation.getCurrentPosition((pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          shareLocation({
-            userId: currentUser.id,
-            blindName: currentUser.blindName,
-            latitude,
-            longitude,
-            accuracy: accuracy || 0,
-            timestamp: Date.now(),
-            sharing_status: 'live'
-          });
-          setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
-        }, (err) => {
-          console.warn("Location update failed", err);
-        }, { enableHighAccuracy: true });
-      };
-
-      track(); // Initial
-      interval = setInterval(track, 5000); // Every 5 seconds
-    }
-
-    return () => clearInterval(interval);
-  }, [currentUser, currentScreen]);
-
-  const handleTouchStart = () => {
-    if (showEmergency || currentScreen === 'user-selection') return;
-    longPressTimer.current = setTimeout(() => {
-      triggerEmergency();
+  // Handlers for commands and navigation
+  const handleNavigation = useCallback((dest: { name: string; value: string }) => {
+    speak(`Navigating to ${dest.name}`);
+    window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
+    setTimeout(() => {
+      if (document.visibilityState === 'visible') {
+         window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest.value)}&travelmode=walking`, "_blank");
+      }
     }, 2000);
-  };
+  }, [speak]);
 
-  const handleTouchEnd = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-    }
-  };
-
-  const triggerEmergency = () => {
+  const triggerEmergency = useCallback(() => {
     if (showEmergency) return;
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     setShowEmergency(true);
     setStatus('Emergency activated.');
     speak("Emergency activated. Left side calls emergency contact. Right side cancels.");
-  };
+  }, [showEmergency, speak]);
 
-  const handleWhereAmI = () => {
+  const handleWhereAmI = useCallback(() => {
     if (!navigator.geolocation) {
       speak("Location services are not supported on this device.");
       return;
@@ -108,6 +75,7 @@ export default function Home() {
           const data = await response.json();
           const addr = data.address;
           
+          // Filter out postal code as requested
           const parts = [
             addr.amenity || addr.building,
             addr.house_number,
@@ -135,6 +103,79 @@ export default function Home() {
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  }, [speak]);
+
+  // Voice Commands Setup
+  const handleVoiceCommand = useCallback((cmd: string) => {
+    if (showEmergency) return;
+
+    if (cmd.includes('where am i')) {
+      handleWhereAmI();
+    } else if (cmd.includes('go home')) {
+      if (currentUser) handleNavigation(currentUser.home);
+    } else if (cmd.includes('go to pclu')) {
+      if (currentUser) handleNavigation(currentUser.pclu);
+    } else if (cmd.includes('go to nearest hospital') || cmd.includes('go to hospital')) {
+      if (currentUser) handleNavigation(currentUser.csi);
+    } else if (cmd.includes('call caretaker')) {
+      triggerEmergency();
+      // Optional: auto-call after a short delay if it's hands-free
+      setTimeout(() => {
+        window.location.href = `tel:${EMERGENCY_NUMBER}`;
+      }, 3000);
+    }
+  }, [currentUser, handleWhereAmI, handleNavigation, triggerEmergency, showEmergency]);
+
+  const voiceEnabled = (currentUser !== null && currentScreen !== 'user-selection' && currentScreen !== 'blind-login');
+  const { isListening: isVoiceListening } = useVoiceCommands({
+    onCommand: handleVoiceCommand,
+    enabled: voiceEnabled,
+    speak
+  });
+
+  // Automatic Background Location Tracking for Blind User
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (currentUser && currentScreen !== 'user-selection' && currentScreen !== 'blind-login') {
+      const track = () => {
+        if (!navigator.geolocation) return;
+        
+        navigator.geolocation.getCurrentPosition((pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          shareLocation({
+            userId: currentUser.id,
+            blindName: currentUser.blindName,
+            latitude,
+            longitude,
+            accuracy: accuracy || 0,
+            timestamp: Date.now(),
+            sharing_status: 'live'
+          });
+          setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
+        }, (err) => {
+          console.warn("Location update failed", err);
+        }, { enableHighAccuracy: true });
+      };
+
+      track();
+      interval = setInterval(track, 5000);
+    }
+
+    return () => clearInterval(interval);
+  }, [currentUser, currentScreen]);
+
+  const handleTouchStart = () => {
+    if (showEmergency || currentScreen === 'user-selection') return;
+    longPressTimer.current = setTimeout(() => {
+      triggerEmergency();
+    }, 2000);
+  };
+
+  const handleTouchEnd = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+    }
   };
 
   const handleGoBack = () => {
@@ -174,7 +215,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape ready.');
-      speak("Landscape mode. Left for AI Assistive Camera: Powered by OpenAI. Right for Maps Navigation: Powered by Google.");
+      speak("Landscape mode. AI Assistive Camera: Powered by OpenAI. Maps Navigation: Powered by Google.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
     }
@@ -210,6 +251,7 @@ export default function Home() {
               setCurrentUser(user);
               setCurrentScreen('intro');
               setStatus('Logged in.');
+              speak("Voice control enabled. You can say: Where am I, Go Home, or Call Caretaker.");
             }} 
             onBack={() => setCurrentScreen('user-selection')}
           />
@@ -234,7 +276,7 @@ export default function Home() {
           <div className="pt-16 pb-32 h-full">
             <MainLandscapeScreen 
               onOpenAI={() => {
-                speak("Opening AI Assistive Camera: Powered by OpenAI.");
+                speak("Opening AI Assistive Camera.");
                 window.location.href = "openai://";
                 setTimeout(() => {
                   if (document.visibilityState === 'visible') {
@@ -251,15 +293,7 @@ export default function Home() {
           <div className="pt-16 pb-32 h-full">
             <DestinationChooser 
               user={currentUser!} 
-              onSelect={(dest) => {
-                speak(`Navigating to ${dest.name}`);
-                window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
-                setTimeout(() => {
-                  if (document.visibilityState === 'visible') {
-                     window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest.value)}&travelmode=walking`, "_blank");
-                  }
-                }, 2000);
-              }}
+              onSelect={handleNavigation}
               speak={speak}
             />
           </div>
@@ -279,7 +313,7 @@ export default function Home() {
         )}
       </main>
 
-      <StatusBar text={status} isSpeaking={isSpeaking} />
+      <StatusBar text={status} isSpeaking={isSpeaking} isListening={isVoiceListening} />
 
       {showEmergency && (
         <EmergencyOverlay 
