@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -5,21 +6,22 @@ import { useSpeech } from '@/hooks/use-speech';
 import { useOrientation } from '@/hooks/use-orientation';
 import { USERS, UserProfile, EMERGENCY_NUMBER } from '@/lib/constants';
 import { LoginScreen } from '@/components/LoginScreen';
+import { CaretakerLoginScreen } from '@/components/CaretakerLoginScreen';
+import { UserSelectionScreen } from '@/components/UserSelectionScreen';
 import { IntroScreen } from '@/components/IntroScreen';
 import { MainLandscapeScreen } from '@/components/MainLandscapeScreen';
-import { CameraAssistant } from '@/components/CameraAssistant';
 import { EmergencyOverlay } from '@/components/EmergencyOverlay';
 import { DestinationChooser } from '@/components/DestinationChooser';
 import { CaretakerMode } from '@/components/CaretakerMode';
-import { LocationSharingMode } from '@/components/LocationSharingMode';
 import { TopBar } from '@/components/TopBar';
 import { StatusBar } from '@/components/StatusBar';
+import { shareLocation } from '@/lib/firebase-utils';
 import { MapPin } from 'lucide-react';
 
-type Screen = 'login' | 'intro' | 'landscape' | 'camera' | 'destination' | 'caretaker' | 'location-sharing';
+type Screen = 'user-selection' | 'blind-login' | 'caretaker-login' | 'intro' | 'landscape' | 'destination' | 'caretaker';
 
 export default function Home() {
-  const [currentScreen, setCurrentScreen] = useState<Screen>('login');
+  const [currentScreen, setCurrentScreen] = useState<Screen>('user-selection');
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [showEmergency, setShowEmergency] = useState(false);
   const [status, setStatus] = useState('Welcome to S.P.A.R.K.');
@@ -28,8 +30,40 @@ export default function Home() {
   const orientation = useOrientation();
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
+  // Automatic Background Location Tracking for Blind User
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (currentUser && currentScreen !== 'user-selection' && currentScreen !== 'blind-login') {
+      const track = () => {
+        if (!navigator.geolocation) return;
+        
+        navigator.geolocation.getCurrentPosition((pos) => {
+          const { latitude, longitude, accuracy } = pos.coords;
+          shareLocation({
+            userId: currentUser.id,
+            blindName: currentUser.blindName,
+            latitude,
+            longitude,
+            accuracy: accuracy || 0,
+            timestamp: Date.now(),
+            sharing_status: 'live'
+          });
+          setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
+        }, (err) => {
+          console.warn("Location update failed", err);
+        }, { enableHighAccuracy: true });
+      };
+
+      track(); // Initial
+      interval = setInterval(track, 5000); // Every 5 seconds
+    }
+
+    return () => clearInterval(interval);
+  }, [currentUser, currentScreen]);
+
   const handleTouchStart = () => {
-    if (showEmergency) return;
+    if (showEmergency || currentScreen === 'user-selection') return;
     longPressTimer.current = setTimeout(() => {
       triggerEmergency();
     }, 2000);
@@ -72,45 +106,33 @@ export default function Home() {
           const data = await response.json();
           const addr = data.address;
           
-          // Construct address details excluding postal code
           const parts = [
             addr.amenity || addr.building,
             addr.house_number,
             addr.road,
             addr.neighbourhood || addr.suburb || addr.village,
             addr.city || addr.town,
-            addr.county,
             addr.state,
             addr.country
           ].filter(Boolean);
 
           const fullAddress = parts.join(", ");
-          const report = `You are at: ${fullAddress}. Your coordinates are latitude ${latStr} and longitude ${lngStr}.`;
+          const report = `You are at: ${fullAddress}. Coordinates: ${latStr}, ${lngStr}.`;
           
           speak(report);
           setStatus(fullAddress);
         } catch (error) {
-          const report = `Unable to fetch address details. You are at latitude ${latStr} and longitude ${lngStr}.`;
+          const report = `Location details unavailable. Coordinates: ${latStr}, ${lngStr}.`;
           speak(report);
           setStatus(`Lat: ${latStr}, Lng: ${lngStr}`);
         }
       },
       (error) => {
-        speak("Location retrieval failed. Please ensure GPS is enabled.");
+        speak("GPS retrieval failed.");
         setStatus("GPS failed.");
       },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0
-      }
+      { enableHighAccuracy: true, timeout: 10000 }
     );
-  };
-
-  const handleLogin = (user: UserProfile | null) => {
-    setCurrentUser(user);
-    setCurrentScreen('intro');
-    setStatus('Logged in.');
   };
 
   const handleGoBack = () => {
@@ -120,19 +142,29 @@ export default function Home() {
       return;
     }
     
-    if (currentScreen === 'destination' || currentScreen === 'camera') {
+    if (currentScreen === 'destination') {
       setCurrentScreen('landscape');
       return;
     }
 
-    if (currentScreen === 'caretaker' || currentScreen === 'location-sharing') {
-      setCurrentScreen('intro');
+    if (currentScreen === 'blind-login' || currentScreen === 'caretaker-login') {
+      setCurrentScreen('user-selection');
       return;
     }
 
-    setCurrentScreen('login');
+    if (currentScreen === 'caretaker') {
+      setCurrentScreen('user-selection');
+      return;
+    }
+
+    if (currentScreen === 'landscape' || currentScreen === 'intro') {
+      setCurrentScreen('blind-login');
+      setCurrentUser(null);
+      return;
+    }
+
+    setCurrentScreen('user-selection');
     setCurrentUser(null);
-    setStatus('Logged out.');
   };
 
   useEffect(() => {
@@ -153,7 +185,7 @@ export default function Home() {
       onContextMenu={(e) => e.preventDefault()}
       suppressHydrationWarning
     >
-      {currentScreen !== 'login' && (
+      {currentScreen !== 'user-selection' && currentScreen !== 'blind-login' && currentScreen !== 'caretaker-login' && (
         <TopBar 
           onRepeat={repeat} 
           onStop={stop} 
@@ -161,71 +193,78 @@ export default function Home() {
         />
       )}
 
-      <main className="w-full h-full pt-16 pb-32 overflow-hidden" suppressHydrationWarning>
-        {currentScreen === 'login' && (
-          <LoginScreen onLogin={handleLogin} onSelectCaretaker={() => setCurrentScreen('caretaker')} />
+      <main className="w-full h-full overflow-hidden" suppressHydrationWarning>
+        {currentScreen === 'user-selection' && (
+          <UserSelectionScreen 
+            onSelectBlind={() => setCurrentScreen('blind-login')} 
+            onSelectCaretaker={() => setCurrentScreen('caretaker-login')} 
+          />
+        )}
+
+        {currentScreen === 'blind-login' && (
+          <LoginScreen 
+            onLogin={(user) => {
+              setCurrentUser(user);
+              setCurrentScreen('intro');
+              setStatus('Logged in.');
+            }} 
+            onBack={() => setCurrentScreen('user-selection')}
+          />
+        )}
+
+        {currentScreen === 'caretaker-login' && (
+          <CaretakerLoginScreen 
+            onLogin={() => {
+              setCurrentScreen('caretaker');
+              setStatus('Caretaker Dashboard');
+            }}
+            onBack={() => setCurrentScreen('user-selection')}
+          />
         )}
 
         {currentScreen === 'intro' && (
-          <IntroScreen user={currentUser} speak={speak} />
+          <div className="pt-16"><IntroScreen user={currentUser} speak={speak} /></div>
         )}
 
         {currentScreen === 'landscape' && (
-          <MainLandscapeScreen 
-            onOpenAI={() => {
-              speak("Opening ChatGPT app.");
-              window.location.href = "openai://";
-              setTimeout(() => {
-                if (document.visibilityState === 'visible') {
-                  window.open("https://chatgpt.com", "_blank");
-                }
-              }, 2000);
-            }}
-            onOpenMaps={() => {
-              if (currentUser) {
-                setCurrentScreen('destination');
-              } else {
-                speak("Opening Google Maps app.");
-                window.location.href = "googlemaps://";
+          <div className="pt-16 pb-32 h-full">
+            <MainLandscapeScreen 
+              onOpenAI={() => {
+                speak("Opening ChatGPT app.");
+                window.location.href = "openai://";
                 setTimeout(() => {
-                   if (document.visibilityState === 'visible') {
-                    window.open("https://www.google.com/maps", "_blank");
+                  if (document.visibilityState === 'visible') {
+                    window.open("https://chatgpt.com", "_blank");
                   }
                 }, 2000);
-              }
-            }}
-          />
-        )}
-
-        {currentScreen === 'camera' && (
-          <CameraAssistant speak={speak} setStatus={setStatus} />
+              }}
+              onOpenMaps={() => setCurrentScreen('destination')}
+            />
+          </div>
         )}
 
         {currentScreen === 'destination' && (
-          <DestinationChooser 
-            user={currentUser!} 
-            onSelect={(dest) => {
-              speak(`Navigating to ${dest.name}`);
-              window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
-              setTimeout(() => {
-                if (document.visibilityState === 'visible') {
-                   window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest.value)}&travelmode=walking`, "_blank");
-                }
-              }, 2000);
-            }}
-            speak={speak}
-          />
+          <div className="pt-16 pb-32 h-full">
+            <DestinationChooser 
+              user={currentUser!} 
+              onSelect={(dest) => {
+                speak(`Navigating to ${dest.name}`);
+                window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
+                setTimeout(() => {
+                  if (document.visibilityState === 'visible') {
+                     window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest.value)}&travelmode=walking`, "_blank");
+                  }
+                }, 2000);
+              }}
+              speak={speak}
+            />
+          </div>
         )}
 
         {currentScreen === 'caretaker' && (
-          <CaretakerMode onBack={handleGoBack} />
+          <div className="pt-16 h-full"><CaretakerMode onBack={handleGoBack} /></div>
         )}
 
-        {currentScreen === 'location-sharing' && (
-          <LocationSharingMode user={currentUser} onBack={handleGoBack} />
-        )}
-
-        {/* Tactile Where Am I button */}
         {(currentScreen === 'landscape' || currentScreen === 'destination' || currentScreen === 'intro') && (
           <button 
             onClick={handleWhereAmI}

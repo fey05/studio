@@ -1,5 +1,6 @@
-import { initializeApp } from 'firebase/app';
-import { getDatabase, ref, set, onValue, push, serverTimestamp, get } from 'firebase/database';
+
+import { initializeApp, getApps } from 'firebase/app';
+import { getDatabase, ref, set, onValue, serverTimestamp, get } from 'firebase/database';
 
 /**
  * PASTE YOUR FIREBASE CONFIG HERE
@@ -17,10 +18,10 @@ const firebaseConfig = {
 // Initialize Firebase
 let db: any = null;
 try {
-  const app = initializeApp(firebaseConfig);
+  const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
   db = getDatabase(app);
 } catch (e) {
-  console.warn("Firebase config not initialized. Realtime DB features will use local mock data.");
+  console.warn("Firebase not initialized. Using local mock simulation.");
 }
 
 export type LocationData = {
@@ -28,28 +29,42 @@ export type LocationData = {
   blindName: string;
   latitude: number;
   longitude: number;
+  accuracy: number;
   timestamp: number;
   sharing_status: 'online' | 'offline' | 'live';
 };
 
+/**
+ * Updates the user's location in Firebase RTDB.
+ */
 export async function shareLocation(data: LocationData) {
-  if (!db) return console.log("Mock shareLocation:", data);
+  if (!db) {
+    console.log("Mock shareLocation:", data);
+    return;
+  }
   const userRef = ref(db, 'blind_users/' + data.userId);
-  await set(userRef, {
-    ...data,
-    timestamp: serverTimestamp()
-  });
+  try {
+    await set(userRef, {
+      ...data,
+      timestamp: serverTimestamp()
+    });
+  } catch (err) {
+    console.error("Firebase write error:", err);
+  }
 }
 
+/**
+ * Listens for real-time updates for a specific user ID.
+ */
 export function listenToLocation(userId: string, callback: (data: LocationData | null) => void) {
   if (!db) {
-    // For local prototype testing if DB not connected
     const mockInterval = setInterval(() => {
       callback({
         userId,
-        blindName: "Prototype User",
-        latitude: 16.4023 + (Math.random() * 0.001),
-        longitude: 120.5960 + (Math.random() * 0.001),
+        blindName: "Simulated User",
+        latitude: 16.4023 + (Math.random() * 0.005),
+        longitude: 120.5960 + (Math.random() * 0.005),
+        accuracy: 15.5,
         timestamp: Date.now(),
         sharing_status: 'live'
       });
