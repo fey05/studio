@@ -26,7 +26,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
     if (role === 'admin') {
       return allUsers;
     }
-    // Caretaker can only view feyha
+    // Caretaker can only view feyha (Faith)
     return allUsers.filter(u => u.id === 'feyha');
   }, [role]);
 
@@ -34,11 +34,9 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   useEffect(() => {
     let unsubscribe: () => void;
     if (isTracking && userId) {
-      // User requested to remove "Tracking blind user location" announcement
-      
       unsubscribe = listenToLocation(userId, (data) => {
         if (data && (!userData || data.timestamp !== userData.timestamp)) {
-          // Keep the identified announcement as it is useful for confirmation
+          // Announcement for caretaker when identification happens
           if (!userData) speak("The blind user’s current location has been identified.");
           setUserData(data);
         }
@@ -52,7 +50,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const handleTrackToggle = () => {
     if (!isTracking) {
       setIsTracking(true);
-      // Removed announcement here as well to keep it quiet
     } else {
       setIsTracking(false);
       speak("Tracking paused.");
