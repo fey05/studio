@@ -57,12 +57,20 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
     };
 
     recognition.onerror = (event: any) => {
+      // "no-speech" error occurs when the user is silent. 
+      // We ignore it to prevent the error overlay and let the onend handler restart the listener.
+      if (event.error === 'no-speech') {
+        return;
+      }
+
       console.error('Speech recognition error:', event.error);
+      
       if (event.error === 'not-allowed') {
         shouldRestartRef.current = false;
         speak("Microphone access denied. Voice commands disabled.");
       }
-      if (event.error === 'aborted') {
+      
+      if (event.error === 'aborted' || event.error === 'network') {
         isStartedRef.current = false;
       }
     };
@@ -76,7 +84,7 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
           if (shouldRestartRef.current && enabled) {
             startRecognition();
           }
-        }, 100);
+        }, 300);
       }
     };
 
