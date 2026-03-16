@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -106,6 +105,7 @@ export default function Home() {
           const data = await response.json();
           const addr = data.address;
           
+          // Filter out postal code (postcode) as requested
           const parts = [
             addr.amenity || addr.building,
             addr.house_number,
@@ -117,12 +117,13 @@ export default function Home() {
           ].filter(Boolean);
 
           const fullAddress = parts.join(", ");
-          const report = `You are at: ${fullAddress}. Coordinates: ${latStr}, ${lngStr}.`;
+          // Updated report format to explicitly say Latitude and Longitude
+          const report = `You are at: ${fullAddress}. Latitude ${latStr}, longitude ${lngStr}.`;
           
           speak(report);
           setStatus(fullAddress);
         } catch (error) {
-          const report = `Location details unavailable. Coordinates: ${latStr}, ${lngStr}.`;
+          const report = `Location details unavailable. Latitude ${latStr}, longitude ${lngStr}.`;
           speak(report);
           setStatus(`Lat: ${latStr}, Lng: ${lngStr}`);
         }
