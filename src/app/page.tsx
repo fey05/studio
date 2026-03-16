@@ -81,7 +81,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape mode active.');
-      speak("Landscape mode activated. Press the left side of your screen to activate AI camera assistance, or press the right side of your screen to activate Google Maps navigation.");
+      speak("Landscape mode activated. Press the left side of your screen to activate AI assistance, or press the right side of your screen to activate Google Maps navigation.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
       setStatus('Portrait mode active.');
@@ -115,7 +115,7 @@ export default function Home() {
         />
       )}
 
-      <main className="w-full h-full pt-16 pb-12 overflow-hidden">
+      <main className="w-full h-full pt-16 pb-12 overflow-hidden" suppressHydrationWarning>
         {currentScreen === 'login' && (
           <LoginScreen onLogin={handleLogin} onSelectCaretaker={() => setCurrentScreen('caretaker')} />
         )}
@@ -127,14 +127,16 @@ export default function Home() {
         {currentScreen === 'landscape' && (
           <MainLandscapeScreen 
             onOpenAI={() => {
-              setCurrentScreen('camera');
-              setStatus('Opening AI Assistive Camera...');
-              speak("Opening AI Assistive Camera. Point your phone at your surroundings.");
+              setStatus('Opening ChatGPT...');
+              speak("Opening ChatGPT app.");
+              window.open("https://chatgpt.com", "_blank");
             }}
             onOpenMaps={() => {
               if (currentUser) {
                 setCurrentScreen('destination');
               } else {
+                setStatus('Opening Google Maps...');
+                speak("Opening Google Maps.");
                 window.open("https://www.google.com/maps", "_blank");
               }
             }}

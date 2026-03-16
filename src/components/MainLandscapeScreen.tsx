@@ -1,5 +1,5 @@
 import React from 'react';
-import { Camera, Map as MapIcon } from 'lucide-react';
+import { Camera, Map as MapIcon, BrainCircuit } from 'lucide-react';
 
 interface MainLandscapeScreenProps {
   onOpenAI: () => void;
@@ -14,11 +14,11 @@ export function MainLandscapeScreen({ onOpenAI, onOpenMaps }: MainLandscapeScree
         className="flex-1 flex flex-col items-center justify-center p-6 bg-primary/10 hover:bg-primary/20 transition-all border-r-2 border-border group active:bg-primary/30"
       >
         <div className="w-32 h-32 rounded-full bg-primary/20 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform glow-primary border-4 border-primary/40">
-          <Camera className="size-16 text-primary" />
+          <BrainCircuit className="size-16 text-primary" />
         </div>
-        <h3 className="text-5xl font-black tracking-tighter mb-4 uppercase text-primary">AI Vision</h3>
+        <h3 className="text-5xl font-black tracking-tighter mb-4 uppercase text-primary">ChatGPT</h3>
         <p className="text-muted-foreground text-sm font-bold tracking-widest max-w-[280px] text-center uppercase opacity-80">
-          Press to hear your surroundings described
+          Press to open the ChatGPT AI assistant
         </p>
       </button>
 
