@@ -13,14 +13,22 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef<any>(null);
   const shouldRestartRef = useRef(true);
+  const isStartedRef = useRef(false);
 
   const startRecognition = useCallback(() => {
-    if (!recognitionRef.current) return;
+    if (!recognitionRef.current || isStartedRef.current) return;
+    
     try {
       recognitionRef.current.start();
+      isStartedRef.current = true;
       setIsListening(true);
-    } catch (e) {
-      console.error('Speech recognition start error:', e);
+    } catch (e: any) {
+      if (e.name === 'InvalidStateError') {
+        // Recognition is already running, which is fine.
+        isStartedRef.current = true;
+      } else {
+        console.error('Speech recognition start error:', e);
+      }
     }
   }, []);
 
@@ -37,6 +45,11 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
     recognition.interimResults = false;
     recognition.lang = 'en-US';
 
+    recognition.onstart = () => {
+      isStartedRef.current = true;
+      setIsListening(true);
+    };
+
     recognition.onresult = (event: any) => {
       const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase().trim();
       console.log('Voice Command Detected:', transcript);
@@ -49,12 +62,21 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
         shouldRestartRef.current = false;
         speak("Microphone access denied. Voice commands disabled.");
       }
+      if (event.error === 'aborted') {
+        isStartedRef.current = false;
+      }
     };
 
     recognition.onend = () => {
+      isStartedRef.current = false;
       setIsListening(false);
       if (shouldRestartRef.current && enabled) {
-        startRecognition();
+        // Delay slightly to ensure browser has fully released the resource
+        setTimeout(() => {
+          if (shouldRestartRef.current && enabled) {
+            startRecognition();
+          }
+        }, 100);
       }
     };
 
@@ -70,7 +92,9 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
 
     return () => {
       shouldRestartRef.current = false;
-      recognition.stop();
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
     };
   }, [enabled, onCommand, startRecognition, speak]);
 
