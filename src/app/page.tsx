@@ -7,6 +7,7 @@ import { USERS, UserProfile, EMERGENCY_NUMBER } from '@/lib/constants';
 import { LoginScreen } from '@/components/LoginScreen';
 import { IntroScreen } from '@/components/IntroScreen';
 import { MainLandscapeScreen } from '@/components/MainLandscapeScreen';
+import { CameraAssistant } from '@/components/CameraAssistant';
 import { EmergencyOverlay } from '@/components/EmergencyOverlay';
 import { DestinationChooser } from '@/components/DestinationChooser';
 import { CaretakerMode } from '@/components/CaretakerMode';
@@ -15,7 +16,7 @@ import { TopBar } from '@/components/TopBar';
 import { StatusBar } from '@/components/StatusBar';
 import { ShieldAlert, UserCog, MapPin } from 'lucide-react';
 
-type Screen = 'login' | 'intro' | 'landscape' | 'destination' | 'caretaker' | 'location-sharing';
+type Screen = 'login' | 'intro' | 'landscape' | 'camera' | 'destination' | 'caretaker' | 'location-sharing';
 
 export default function Home() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('login');
@@ -27,7 +28,6 @@ export default function Home() {
   const orientation = useOrientation();
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
-  // Global long press for emergency
   const handleTouchStart = () => {
     if (showEmergency) return;
     longPressTimer.current = setTimeout(() => {
@@ -62,7 +62,7 @@ export default function Home() {
       return;
     }
     
-    if (currentScreen === 'destination') {
+    if (currentScreen === 'destination' || currentScreen === 'camera') {
       setCurrentScreen('landscape');
       return;
     }
@@ -77,7 +77,6 @@ export default function Home() {
     setStatus('Logged out.');
   };
 
-  // Orientation listener logic
   useEffect(() => {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
@@ -89,7 +88,6 @@ export default function Home() {
     }
   }, [orientation, currentScreen, speak]);
 
-  // Handle return from other apps (e.g. ChatGPT)
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
@@ -128,9 +126,9 @@ export default function Home() {
         {currentScreen === 'landscape' && (
           <MainLandscapeScreen 
             onOpenAI={() => {
+              setCurrentScreen('camera');
               setStatus('Opening AI Assistive Camera...');
-              speak("Opening AI Assistive Camera. The A.I. that will serve as your eyes.");
-              window.location.href = "chatgpt://";
+              speak("Opening AI Assistive Camera. Point your phone at your surroundings.");
             }}
             onOpenMaps={() => {
               if (currentUser) {
@@ -140,6 +138,10 @@ export default function Home() {
               }
             }}
           />
+        )}
+
+        {currentScreen === 'camera' && (
+          <CameraAssistant speak={speak} setStatus={setStatus} />
         )}
 
         {currentScreen === 'destination' && (
@@ -161,7 +163,6 @@ export default function Home() {
           <LocationSharingMode user={currentUser} onBack={handleGoBack} />
         )}
 
-        {/* Quick Access Buttons for UI testing only */}
         {currentScreen === 'intro' && (
           <div className="absolute bottom-16 left-0 right-0 flex justify-center gap-4 px-4 z-10">
              <button 
