@@ -56,11 +56,11 @@ export default function Home() {
     }
     
     setStatus('Checking location...');
-    speak("Checking your location. Please wait.");
+    speak("Checking your location with high accuracy. Please wait.");
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
-        const { latitude, longitude } = position.coords;
+        const { latitude, longitude, accuracy } = position.coords;
         const latStr = latitude.toFixed(6);
         const lngStr = longitude.toFixed(6);
         
@@ -74,22 +74,32 @@ export default function Home() {
           
           // Extract a friendly name from address details
           const addr = data.address;
-          const placeName = addr.road || addr.suburb || addr.neighbourhood || addr.city || addr.town || addr.amenity || "an unknown location";
-          const area = addr.city || addr.town || addr.village || addr.province || "";
+          const street = addr.road || addr.suburb || addr.neighbourhood || addr.amenity || "";
+          const city = addr.city || addr.town || addr.village || "";
+          const county = addr.county || addr.province || "";
           
-          const report = `You are currently at ${placeName} ${area ? 'in ' + area : ''}. Latitude ${latStr}, longitude ${lngStr}.`;
+          let locationName = street;
+          if (city) locationName += (locationName ? ", " : "") + city;
+          if (!locationName) locationName = "an unknown location";
+
+          const report = `You are at ${locationName}. Coordinates are latitude ${latStr} and longitude ${lngStr}. Accuracy is within ${Math.round(accuracy)} meters.`;
           speak(report);
           setStatus(report);
         } catch (error) {
           // Fallback if geocoding fails
-          const report = `You are currently at latitude ${latStr} and longitude ${lngStr}.`;
+          const report = `Location name unavailable. You are at latitude ${latStr} and longitude ${lngStr}.`;
           speak(report);
           setStatus(report);
         }
       },
       (error) => {
-        speak("Unable to retrieve location. Please check your GPS settings.");
+        speak("Unable to retrieve location. Please check your GPS settings and ensure you have a clear view of the sky.");
         setStatus("Location retrieval failed.");
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
       }
     );
   };
@@ -126,7 +136,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape mode active.');
-      speak("Landscape mode activated. Press the left side of your screen to open ChatGPT, or press the right side of your screen to open Navigation.");
+      speak("Landscape mode activated. Press the left side for ChatGPT, or press the right side for Maps.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
       setStatus('Portrait mode active.');
@@ -215,7 +225,7 @@ export default function Home() {
           <LocationSharingMode user={currentUser} onBack={handleGoBack} />
         )}
 
-        {/* WHERE AM I BUTTON - Fixed high-visibility tactile zone at the bottom */}
+        {/* WHERE AM I BUTTON - High-accuracy tactile zone */}
         {(currentScreen === 'landscape' || currentScreen === 'destination' || currentScreen === 'intro') && (
           <button 
             onClick={handleWhereAmI}
