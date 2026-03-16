@@ -1,6 +1,14 @@
 export const EMERGENCY_NUMBER = "09919449953";
 
 export const USERS = {
+  guest: {
+    id: "guest",
+    password: "spark123",
+    blindName: "Guest",
+    home: { name: "Home", value: "SM City Baguio, Luneta Hill, Upper Session Road, Baguio City" },
+    pclu: { name: "PCLU Agoo La Union", value: "PCLU, Agoo, La Union" },
+    csi:  { name: "Agoo Family Hospital", value: "Agoo Family Hospital, Agoo, La Union" }
+  },
   sample1: {
     id: "sample1",
     password: "spark123",
