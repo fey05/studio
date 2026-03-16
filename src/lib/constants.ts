@@ -1,4 +1,4 @@
-export const EMERGENCY_NUMBER = "09919449953";
+export const EMERGENCY_NUMBER = "09456985907";
 
 export const USERS = {
   guest: {
