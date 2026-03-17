@@ -1,4 +1,3 @@
-
 import { initializeApp, getApps } from 'firebase/app';
 import { getDatabase, ref, set, onValue, serverTimestamp, get } from 'firebase/database';
 
@@ -41,21 +40,20 @@ export type LocationData = {
   battery_level?: number;
 };
 
-// Internal registry for prototype mock sessions
+// Internal registry for prototype mock sessions to simulate Firebase RTDB persistence
 const mockSessions: Record<string, LocationData> = {};
 
 /**
- * Updates the user's location in Firebase RTDB.
+ * Updates the user's location.
  * Used by the Blind User's device to push coordinates.
  */
 export async function shareLocation(data: LocationData) {
   if (!db) {
-    // In prototype mode, update the local mock registry
+    // In prototype mode, update the local mock registry immediately
     mockSessions[data.userId] = {
       ...data,
       timestamp: Date.now()
     };
-    console.log("PROTOTYPE MOCK - Sharing Location:", data);
     return;
   }
   const userRef = ref(db, 'blind_users/' + data.userId);
@@ -71,32 +69,34 @@ export async function shareLocation(data: LocationData) {
 
 /**
  * Listens for real-time updates for a specific user ID.
- * Used by the Caretaker Dashboard to see the Blind User move.
  */
 export function listenToLocation(userId: string, callback: (data: LocationData | null) => void) {
   if (!db) {
-    // Mock simulation for prototype demonstration without active Firebase
+    // Call immediately for initial state
+    callback(mockSessions[userId] || null);
+
+    // Mock simulation for prototype demonstration
     const mockInterval = setInterval(() => {
       const session = mockSessions[userId];
       if (session) {
-        // If the user is supposed to be live, simulate movement
         if (session.sharing_status === 'live') {
-          callback({
+          // Simulate slight movement for live tracking
+          const updated = {
             ...session,
             latitude: session.latitude + (Math.random() * 0.0001 - 0.00005),
             longitude: session.longitude + (Math.random() * 0.0001 - 0.00005),
             timestamp: Date.now(),
-            battery_level: (session.battery_level || 100) - 0.01
-          });
+            battery_level: Math.max(0, (session.battery_level || 100) - 0.01)
+          };
+          mockSessions[userId] = updated;
+          callback(updated);
         } else {
-          // If the user explicitly logged out (offline), send that data
           callback(session);
         }
       } else {
-        // No data found for this user in prototype mode
         callback(null);
       }
-    }, 5000);
+    }, 3000);
     return () => clearInterval(mockInterval);
   }
 

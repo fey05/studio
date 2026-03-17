@@ -1,7 +1,6 @@
-
 "use client"
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { listenToLocation, LocationData } from '@/lib/firebase-utils';
 import { useSpeech } from '@/hooks/use-speech';
 import { USERS, Destination } from '@/lib/constants';
@@ -39,9 +38,10 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const [userData, setUserData] = useState<LocationData | null>(null);
   const [isTracking, setIsTracking] = useState(false);
   const [safeZoneType, setSafeZoneType] = useState<'none' | 'home' | 'pclu' | 'csi'>('none');
-  const [geofenceRadius] = useState(200); // 200 meters safe radius
+  const [geofenceRadius] = useState(200);
   const [now, setNow] = useState(Date.now());
   const { speak } = useSpeech();
+  const lastAlertRef = useRef<string>('');
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 5000);
@@ -59,7 +59,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const isStale = useMemo(() => {
     if (!userData) return false;
     if (userData.sharing_status === 'offline') return true;
-    return (now - userData.timestamp) > 60000; // Older than 1 minute
+    return (now - userData.timestamp) > 60000;
   }, [userData, now]);
 
   const isActuallyOnline = useMemo(() => {
@@ -77,23 +77,26 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   }, [safeZoneType, userData, currentUserProfile, geofenceRadius, isActuallyOnline]);
 
   useEffect(() => {
-    let unsubscribe: () => void;
+    let unsubscribe: (() => void) | undefined;
+    
     if (isTracking && userId) {
       unsubscribe = listenToLocation(userId, (data) => {
-        if (data && (!userData || data.timestamp !== userData.timestamp || data.sharing_status !== userData.sharing_status)) {
-          setUserData(data);
-        }
+        setUserData(data);
       });
+    } else {
+      setUserData(null);
     }
+
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, [isTracking, userId, userData]);
+  }, [isTracking, userId]); // Removed userData from dependencies to fix "Awaiting Data" loop
 
   useEffect(() => {
-    if (geofenceStatus === 'alert') {
+    if (geofenceStatus === 'alert' && lastAlertRef.current !== 'alert') {
       speak(`Alert! ${userData?.blindName} has left the safe zone.`);
     }
+    lastAlertRef.current = geofenceStatus;
   }, [geofenceStatus, speak, userData?.blindName]);
 
   const handleTrackToggle = () => {
@@ -103,7 +106,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
     } else {
       setIsTracking(false);
       speak("Tracking paused.");
-      setUserData(null);
     }
   };
 
@@ -132,7 +134,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
             <div className="flex gap-2">
               <Select 
                 value={userId} 
-                onValueChange={(val) => { setUserId(val); setIsTracking(false); setUserData(null); setSafeZoneType('none'); }}
+                onValueChange={(val) => { setUserId(val); setIsTracking(false); setSafeZoneType('none'); }}
                 disabled={role === 'caretaker'}
               >
                 <SelectTrigger className="h-14 bg-card border-border rounded-xl font-bold flex-1 text-lg">
