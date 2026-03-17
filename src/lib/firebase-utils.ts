@@ -47,34 +47,58 @@ export type LocationData = {
   history?: HistoryPoint[];
 };
 
-// Internal registry for prototype mock sessions
-// Pre-populate with USERS to ensure Caretaker sees data immediately
-const mockSessions: Record<string, LocationData> = {};
+// --- PROTOTYPE MOCK SYSTEM USING LOCALSTORAGE FOR CROSS-TAB SYNC ---
+const MOCK_STORAGE_KEY = 'spark_prototype_sessions';
 
-// Initialize mock data from constants
-Object.values(USERS).forEach(user => {
-  mockSessions[user.id] = {
-    userId: user.id,
-    blindName: user.blindName,
-    latitude: user.home.lat,
-    longitude: user.home.lng,
-    accuracy: 10,
-    timestamp: Date.now(),
-    sharing_status: 'offline',
-    battery_level: 85,
-    is_emergency: false,
-    history: []
+function getMockSessions(): Record<string, LocationData> {
+  if (typeof window === 'undefined') return {};
+  const stored = localStorage.getItem(MOCK_STORAGE_KEY);
+  if (stored) {
+    try {
+      return JSON.parse(stored);
+    } catch (e) {
+      return {};
+    }
+  }
+  
+  // Initialize default data from constants if storage is empty
+  const initial: Record<string, LocationData> = {};
+  Object.values(USERS).forEach(user => {
+    initial[user.id] = {
+      userId: user.id,
+      blindName: user.blindName,
+      latitude: user.home.lat,
+      longitude: user.home.lng,
+      accuracy: 10,
+      timestamp: Date.now(),
+      sharing_status: 'offline',
+      battery_level: 85,
+      is_emergency: false,
+      history: []
+    };
+  });
+  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(initial));
+  return initial;
+}
+
+function saveMockSession(userId: string, data: LocationData) {
+  if (typeof window === 'undefined') return;
+  const sessions = getMockSessions();
+  sessions[userId] = {
+    ...data,
+    timestamp: Date.now() // Always refresh timestamp for stale checking
   };
-});
+  localStorage.setItem(MOCK_STORAGE_KEY, JSON.stringify(sessions));
+}
 
 export async function shareLocation(data: LocationData) {
   if (!db) {
-    const existing = mockSessions[data.userId];
-    mockSessions[data.userId] = {
+    const existing = getMockSessions()[data.userId];
+    const updated = {
       ...data,
-      timestamp: Date.now(),
       history: data.history || existing?.history || []
     };
+    saveMockSession(data.userId, updated);
     return;
   }
   
@@ -91,21 +115,25 @@ export async function shareLocation(data: LocationData) {
 
 export function listenToLocation(userId: string, callback: (data: LocationData | null) => void) {
   if (!db) {
-    // Initial call
-    callback(mockSessions[userId] || null);
+    // Initial call from shared storage
+    callback(getMockSessions()[userId] || null);
 
+    // Poll localStorage for updates from other tabs
     const mockInterval = setInterval(() => {
-      const session = mockSessions[userId];
+      const sessions = getMockSessions();
+      const session = sessions[userId];
+      
       if (session) {
+        // Only the mock listener adds a tiny bit of "jitter" for live visual feedback
         if (session.sharing_status === 'live') {
           const updated = {
             ...session,
-            latitude: session.is_emergency ? session.latitude : session.latitude + (Math.random() * 0.0001 - 0.00005),
-            longitude: session.is_emergency ? session.longitude : session.longitude + (Math.random() * 0.0001 - 0.00005),
+            latitude: session.is_emergency ? session.latitude : session.latitude + (Math.random() * 0.00005 - 0.000025),
+            longitude: session.is_emergency ? session.longitude : session.longitude + (Math.random() * 0.00005 - 0.000025),
             timestamp: Date.now(),
-            battery_level: Math.max(0, (session.battery_level || 100) - 0.01)
+            battery_level: Math.max(0, (session.battery_level || 100) - 0.001)
           };
-          mockSessions[userId] = updated;
+          // Don't savejitter back to storage to avoid infinite ping-pong, just callback
           callback(updated);
         } else {
           callback(session);
@@ -124,7 +152,7 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
 }
 
 export async function fetchLocation(userId: string) {
-  if (!db) return mockSessions[userId] || null;
+  if (!db) return getMockSessions()[userId] || null;
   const userRef = ref(db, 'blind_users/' + userId);
   const snapshot = await get(userRef);
   return snapshot.val();
