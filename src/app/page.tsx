@@ -15,11 +15,14 @@ import { DestinationChooser } from '@/components/DestinationChooser';
 import { CaretakerMode } from '@/components/CaretakerMode';
 import { TopBar } from '@/components/TopBar';
 import { StatusBar } from '@/components/StatusBar';
-import { shareLocation } from '@/lib/firebase-utils';
+import { shareLocation, fetchLocation, HistoryPoint } from '@/lib/firebase-utils';
 import { MapPin } from 'lucide-react';
 
 type Screen = 'user-selection' | 'blind-login' | 'caretaker-login' | 'intro' | 'landscape' | 'destination' | 'caretaker';
 type CaretakerRole = 'caretaker' | 'admin' | null;
+
+// History logging interval: 15 minutes
+const HISTORY_INTERVAL = 15 * 60 * 1000; 
 
 export default function Home() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('user-selection');
@@ -28,6 +31,7 @@ export default function Home() {
   const [showEmergency, setShowEmergency] = useState(false);
   const [status, setStatus] = useState('Welcome to S.P.A.R.K.');
   const lastCoordsRef = useRef<{lat: number, lng: number, acc: number} | null>(null);
+  const lastHistoryTimestampRef = useRef<number>(0);
   
   const { speak, stop, repeat, isSpeaking } = useSpeech();
   const orientation = useOrientation();
@@ -40,7 +44,6 @@ export default function Home() {
     setStatus('EMERGENCY ACTIVE');
     speak("Emergency activated. Left side calls emergency contact. Right side cancels.");
 
-    // Instant location push with emergency flag
     if (currentUser && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition((pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
@@ -151,7 +154,6 @@ export default function Home() {
 
   const handleVoiceCommand = useCallback((cmd: string) => {
     if (showEmergency) return;
-
     if (cmd.includes('where am i')) {
       handleWhereAmI();
     } else if (cmd.includes('go home')) {
@@ -197,22 +199,35 @@ export default function Home() {
         if (!navigator.geolocation) return;
         
         const batteryLevel = await getBatteryLevel();
+        const now = Date.now();
 
-        navigator.geolocation.getCurrentPosition((pos) => {
+        navigator.geolocation.getCurrentPosition(async (pos) => {
           const { latitude, longitude, accuracy } = pos.coords;
           lastCoordsRef.current = { lat: latitude, lng: longitude, acc: accuracy || 0 };
           
+          // Fetch existing data to preserve history
+          const existingData = await fetchLocation(currentUser.id);
+          let history: HistoryPoint[] = existingData?.history || [];
+
+          // Log history every 15 minutes
+          if (now - lastHistoryTimestampRef.current >= HISTORY_INTERVAL) {
+            history = [{ latitude, longitude, timestamp: now }, ...history].slice(0, 5);
+            lastHistoryTimestampRef.current = now;
+          }
+
           shareLocation({
             userId: currentUser.id,
             blindName: currentUser.blindName,
             latitude,
             longitude,
             accuracy: accuracy || 0,
-            timestamp: Date.now(),
+            timestamp: now,
             sharing_status: status,
             battery_level: batteryLevel,
-            is_emergency: showEmergency
+            is_emergency: showEmergency,
+            history
           });
+
           if (status === 'live' && !showEmergency) {
             setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
           }

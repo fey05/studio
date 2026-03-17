@@ -24,11 +24,14 @@ import {
   Wifi,
   WifiOff,
   PhoneCall,
-  Navigation
+  Navigation,
+  History as HistoryIcon,
+  ChevronRight
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { calculateDistance } from '@/lib/geo-utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { formatDistanceToNow } from 'date-fns';
 
 interface CaretakerModeProps {
   onBack: () => void;
@@ -263,91 +266,104 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
       )}
 
       {userData ? (
-        <div className={`bg-card p-6 rounded-3xl border transition-all duration-500 space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ${isActuallyOnline ? 'border-accent/30 opacity-100' : 'border-muted opacity-80'}`}>
-          <div className="flex justify-between items-start">
-            <div className="space-y-1">
-              <h3 className="text-2xl font-black uppercase tracking-tight text-accent leading-none">
-                {userData.blindName}
+        <div className="space-y-6">
+          <div className={`bg-card p-6 rounded-3xl border transition-all duration-500 space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ${isActuallyOnline ? 'border-accent/30 opacity-100' : 'border-muted opacity-80'}`}>
+            <div className="flex justify-between items-start">
+              <div className="space-y-1">
+                <h3 className="text-2xl font-black uppercase tracking-tight text-accent leading-none">
+                  {userData.blindName}
+                </h3>
+                <p className="text-[10px] font-black tracking-[0.2em] text-muted-foreground uppercase">
+                  {isActuallyOnline ? 'Active Session' : 'Last Session'}: {userData.userId}
+                </p>
+              </div>
+              <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${isActuallyOnline ? 'bg-accent/10 border-accent text-accent' : (userData.sharing_status === 'offline' ? 'bg-destructive/10 border-destructive text-destructive' : 'bg-muted border-border text-muted-foreground')}`}>
+                <div className={`size-2 rounded-full ${isActuallyOnline ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
+                {isActuallyOnline ? 'live' : (userData.sharing_status === 'offline' ? 'OFFLINE' : 'stale')}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 bg-black/20 p-4 rounded-2xl">
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Battery</span>
+                <div className="flex items-center gap-1">
+                  <BatteryIcon level={userData.battery_level} />
+                  <span className="text-xs font-black">{userData.battery_level ? Math.round(userData.battery_level) : '--'}%</span>
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-1 border-x border-border/50">
+                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Connection</span>
+                <div className="flex items-center gap-1">
+                  {isActuallyOnline ? <Wifi className="size-4 text-emerald-500" /> : <WifiOff className="size-4 text-destructive" />}
+                  <span className="text-xs font-black uppercase">{isActuallyOnline ? 'Online' : 'Offline'}</span>
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Sharing</span>
+                <div className="flex items-center gap-1">
+                  <div className={`size-3 rounded-full ${isActuallyOnline ? 'bg-accent animate-pulse' : 'bg-muted'}`} />
+                  <span className="text-xs font-black uppercase">{isActuallyOnline ? 'Active' : 'Paused'}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-center py-6 border-y border-border/50">
+               <div className="space-y-1 border-r border-border/50">
+                 <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block">Latitude</span>
+                 <span className="text-2xl font-bold tracking-tighter text-white">{userData.latitude.toFixed(6)}</span>
+               </div>
+               <div className="space-y-1">
+                 <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block">Longitude</span>
+                 <span className="text-2xl font-bold tracking-tighter text-white">{userData.longitude.toFixed(6)}</span>
+               </div>
+            </div>
+
+            <Button 
+              onClick={() => window.open(`https://www.google.com/maps?q=${userData.latitude},${userData.longitude}`, '_blank')}
+              className={`w-full h-16 rounded-2xl border-2 font-black uppercase tracking-widest transition-all ${isActuallyOnline ? 'border-accent text-accent hover:bg-accent hover:text-accent-foreground' : 'border-yellow-500 text-yellow-500'}`}
+              variant="outline"
+            >
+              <Map className="size-6 mr-2" /> 
+              {isActuallyOnline ? 'Open Live Map' : 'Map Last Position'}
+            </Button>
+          </div>
+
+          {/* MOVEMENT HISTORY SECTION */}
+          <div className="bg-card rounded-3xl border border-border overflow-hidden shadow-lg">
+            <div className="bg-accent/5 p-4 border-b border-border flex items-center justify-between">
+              <h3 className="text-xs font-black uppercase tracking-widest text-accent flex items-center gap-2">
+                <HistoryIcon className="size-4" /> Movement History
               </h3>
-              <p className="text-[10px] font-black tracking-[0.2em] text-muted-foreground uppercase">
-                {isActuallyOnline ? 'Active Session' : 'Last Session'}: {userData.userId}
-              </p>
+              <span className="text-[9px] font-bold text-muted-foreground uppercase">15m Intervals</span>
             </div>
-            <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${isActuallyOnline ? 'bg-accent/10 border-accent text-accent' : (userData.sharing_status === 'offline' ? 'bg-destructive/10 border-destructive text-destructive' : 'bg-muted border-border text-muted-foreground')}`}>
-              <div className={`size-2 rounded-full ${isActuallyOnline ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
-              {isActuallyOnline ? 'live' : (userData.sharing_status === 'offline' ? 'OFFLINE' : 'stale')}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 bg-black/20 p-4 rounded-2xl">
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Battery</span>
-              <div className="flex items-center gap-1">
-                <BatteryIcon level={userData.battery_level} />
-                <span className="text-xs font-black">{userData.battery_level ? Math.round(userData.battery_level) : '--'}%</span>
-              </div>
-            </div>
-            <div className="flex flex-col items-center gap-1 border-x border-border/50">
-              <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Connection</span>
-              <div className="flex items-center gap-1">
-                {isActuallyOnline ? <Wifi className="size-4 text-emerald-500" /> : <WifiOff className="size-4 text-destructive" />}
-                <span className="text-xs font-black uppercase">{isActuallyOnline ? 'Online' : 'Offline'}</span>
-              </div>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Sharing</span>
-              <div className="flex items-center gap-1">
-                <div className={`size-3 rounded-full ${isActuallyOnline ? 'bg-accent animate-pulse' : 'bg-muted'}`} />
-                <span className="text-xs font-black uppercase">{isActuallyOnline ? 'Active' : 'Paused'}</span>
-              </div>
+            <div className="divide-y divide-border/50">
+              {userData.history && userData.history.length > 0 ? (
+                userData.history.map((point, idx) => (
+                  <div key={idx} className="p-4 flex items-center justify-between group hover:bg-white/5 transition-colors cursor-pointer" onClick={() => window.open(`https://www.google.com/maps?q=${point.latitude},${point.longitude}`, '_blank')}>
+                    <div className="flex items-center gap-4">
+                      <div className="size-8 rounded-full bg-muted flex items-center justify-center text-[10px] font-black">
+                        {idx + 1}
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-[10px] font-black text-white uppercase tracking-tight">
+                          {point.latitude.toFixed(4)}, {point.longitude.toFixed(4)}
+                        </p>
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase">
+                          {formatDistanceToNow(point.timestamp, { addSuffix: true })}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="size-4 text-muted-foreground group-hover:text-accent transition-colors" />
+                  </div>
+                ))
+              ) : (
+                <div className="p-10 text-center space-y-2 opacity-30">
+                  <Clock className="size-8 mx-auto" />
+                  <p className="text-[10px] font-black uppercase tracking-widest">No History Points Recorded Yet</p>
+                </div>
+              )}
             </div>
           </div>
-
-          <div className="grid grid-cols-2 gap-4 text-center py-6 border-y border-border/50">
-             <div className="space-y-1 border-r border-border/50">
-               <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block">Latitude</span>
-               <span className="text-2xl font-bold tracking-tighter text-white">{userData.latitude.toFixed(6)}</span>
-             </div>
-             <div className="space-y-1">
-               <span className="text-[9px] font-black text-muted-foreground uppercase tracking-[0.2em] block">Longitude</span>
-               <span className="text-2xl font-bold tracking-tighter text-white">{userData.longitude.toFixed(6)}</span>
-             </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
-              <span className="opacity-40">GPS Accuracy</span>
-              <span className="text-accent">{userData.accuracy.toFixed(1)}m</span>
-            </div>
-            {safeZoneType !== 'none' && (
-              <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
-                <span className="opacity-40">Zone Distance</span>
-                <span className={geofenceStatus === 'alert' ? 'text-destructive' : 'text-emerald-500'}>
-                  {calculateDistance(
-                    userData.latitude, 
-                    userData.longitude, 
-                    currentUserProfile[safeZoneType].lat, 
-                    currentUserProfile[safeZoneType].lng
-                  ).toFixed(0)}m
-                </span>
-              </div>
-            )}
-            <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
-              <span className="opacity-40 flex items-center gap-1"><Clock className="size-3" /> Sync Time</span>
-              <span className={isStale ? 'text-yellow-500' : 'text-white'}>
-                {new Date(userData.timestamp).toLocaleTimeString()}
-              </span>
-            </div>
-          </div>
-
-          <Button 
-            onClick={() => window.open(`https://www.google.com/maps?q=${userData.latitude},${userData.longitude}`, '_blank')}
-            className={`w-full h-16 rounded-2xl border-2 font-black uppercase tracking-widest transition-all ${isActuallyOnline ? 'border-accent text-accent hover:bg-accent hover:text-accent-foreground' : 'border-yellow-500 text-yellow-500'}`}
-            variant="outline"
-          >
-            <Map className="size-6 mr-2" /> 
-            {isActuallyOnline ? 'Open Live Map' : 'Map Last Position'}
-          </Button>
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center text-center opacity-30 py-10 space-y-4">

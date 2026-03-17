@@ -27,6 +27,12 @@ try {
   console.warn("Firebase initialization failed:", e);
 }
 
+export type HistoryPoint = {
+  latitude: number;
+  longitude: number;
+  timestamp: number;
+};
+
 export type LocationData = {
   userId: string;
   blindName: string;
@@ -37,6 +43,7 @@ export type LocationData = {
   sharing_status: 'online' | 'offline' | 'live';
   battery_level?: number;
   is_emergency?: boolean;
+  history?: HistoryPoint[];
 };
 
 // Internal registry for prototype mock sessions
@@ -44,12 +51,20 @@ const mockSessions: Record<string, LocationData> = {};
 
 export async function shareLocation(data: LocationData) {
   if (!db) {
+    // Maintain mock history
+    const existing = mockSessions[data.userId];
+    const newHistory = [...(existing?.history || [])];
+    
+    // In live mode, we don't always append history. 
+    // page.tsx handles when to push to history by providing it in the 'data' object.
     mockSessions[data.userId] = {
       ...data,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      history: data.history || existing?.history || []
     };
     return;
   }
+  
   const userRef = ref(db, 'blind_users/' + data.userId);
   try {
     await set(userRef, {
@@ -85,7 +100,7 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
       } else {
         callback(null);
       }
-    }, 1000); // Faster updates for prototype
+    }, 1000);
     return () => clearInterval(mockInterval);
   }
 
