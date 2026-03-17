@@ -43,7 +43,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const [now, setNow] = useState(Date.now());
   const { speak } = useSpeech();
 
-  // Tick for staleness check
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(interval);
@@ -78,7 +77,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
     return distance <= geofenceRadius ? 'safe' : 'alert';
   }, [safeZoneType, userData, currentUserProfile, geofenceRadius, isActuallyOnline]);
 
-  // Handle Real-time Firebase Listening
   useEffect(() => {
     let unsubscribe: () => void;
     if (isTracking && userId) {
@@ -93,7 +91,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
     };
   }, [isTracking, userId, userData]);
 
-  // Geofence Voice Alert for Caretaker
   useEffect(() => {
     if (geofenceStatus === 'alert') {
       speak(`Alert! ${userData?.blindName} has left the safe zone.`);

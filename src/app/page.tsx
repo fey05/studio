@@ -28,12 +28,12 @@ export default function Home() {
   const [caretakerRole, setCaretakerRole] = useState<CaretakerRole>(null);
   const [showEmergency, setShowEmergency] = useState(false);
   const [status, setStatus] = useState('Welcome to S.P.A.R.K.');
+  const lastCoordsRef = useRef<{lat: number, lng: number, acc: number} | null>(null);
   
   const { speak, stop, repeat, isSpeaking } = useSpeech();
   const orientation = useOrientation();
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
-  // Handlers for commands and navigation
   const handleNavigation = useCallback((dest: { name: string; value: string }) => {
     speak(`Navigating to ${dest.name}`);
     window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
@@ -114,7 +114,6 @@ export default function Home() {
     );
   }, [speak]);
 
-  // Voice Commands Setup
   const handleVoiceCommand = useCallback((cmd: string) => {
     if (showEmergency) return;
 
@@ -143,7 +142,6 @@ export default function Home() {
     speak
   });
 
-  // Automatic Background Location Tracking for Blind User
   useEffect(() => {
     let interval: NodeJS.Timeout;
     
@@ -167,6 +165,8 @@ export default function Home() {
 
         navigator.geolocation.getCurrentPosition((pos) => {
           const { latitude, longitude, accuracy } = pos.coords;
+          lastCoordsRef.current = { lat: latitude, lng: longitude, acc: accuracy || 0 };
+          
           shareLocation({
             userId: currentUser.id,
             blindName: currentUser.blindName,
@@ -185,10 +185,18 @@ export default function Home() {
         }, { enableHighAccuracy: true });
       };
 
-      // Handle explicit tab close/refresh
       const handleUnload = () => {
-        // Send a final offline signal if possible (synchronous-ish)
-        track('offline');
+        if (currentUser && lastCoordsRef.current) {
+          shareLocation({
+            userId: currentUser.id,
+            blindName: currentUser.blindName,
+            latitude: lastCoordsRef.current.lat,
+            longitude: lastCoordsRef.current.lng,
+            accuracy: lastCoordsRef.current.acc,
+            timestamp: Date.now(),
+            sharing_status: 'offline'
+          });
+        }
       };
 
       window.addEventListener('beforeunload', handleUnload);
@@ -239,20 +247,16 @@ export default function Home() {
       return;
     }
 
-    // When logging out from the main blind user app:
     if (currentScreen === 'landscape' || currentScreen === 'intro') {
-      // Set status to offline in Firebase before clearing state
-      if (currentUser && navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition((pos) => {
-           shareLocation({
-            userId: currentUser.id,
-            blindName: currentUser.blindName,
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy || 0,
-            timestamp: Date.now(),
-            sharing_status: 'offline'
-          });
+      if (currentUser) {
+        shareLocation({
+          userId: currentUser.id,
+          blindName: currentUser.blindName,
+          latitude: lastCoordsRef.current?.lat || 0,
+          longitude: lastCoordsRef.current?.lng || 0,
+          accuracy: lastCoordsRef.current?.acc || 0,
+          timestamp: Date.now(),
+          sharing_status: 'offline'
         });
       }
       
