@@ -58,7 +58,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
 
   const isStale = useMemo(() => {
     if (!userData) return false;
-    // If the data explicitly says offline, it's not "stale", it's just disconnected.
     if (userData.sharing_status === 'offline') return true;
     return (now - userData.timestamp) > 60000; // Older than 1 minute
   }, [userData, now]);
@@ -182,22 +181,22 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
         </div>
       </div>
 
+      {userData?.sharing_status === 'offline' && (
+        <Alert className="bg-destructive/10 border-destructive text-destructive animate-pulse shadow-[0_0_15px_rgba(255,0,0,0.2)]">
+          <WifiOff className="h-5 w-5" />
+          <AlertTitle className="font-black uppercase tracking-tighter">OFFLINE - USER DISCONNECTED</AlertTitle>
+          <AlertDescription className="font-bold text-xs uppercase tracking-tight">
+            The blind user has intentionally logged out or closed the application.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {isStale && userData?.sharing_status !== 'offline' && (
         <Alert variant="destructive" className="bg-yellow-500/10 border-yellow-500/50 text-yellow-500 animate-pulse">
           <AlertTriangle className="h-5 w-5" />
           <AlertTitle className="font-black uppercase tracking-tighter">Connection Interrupted</AlertTitle>
           <AlertDescription className="font-bold text-xs">
             Showing LAST KNOWN LOCATION. User may be offline.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {userData?.sharing_status === 'offline' && (
-        <Alert className="bg-muted border-border text-muted-foreground">
-          <WifiOff className="h-5 w-5" />
-          <AlertTitle className="font-black uppercase tracking-tighter">User Offline</AlertTitle>
-          <AlertDescription className="font-bold text-xs">
-            User has logged out of the application.
           </AlertDescription>
         </Alert>
       )}
@@ -223,7 +222,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
       )}
 
       {userData ? (
-        <div className={`bg-card p-6 rounded-3xl border transition-all duration-500 space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ${isActuallyOnline ? 'border-accent/30' : 'border-muted'}`}>
+        <div className={`bg-card p-6 rounded-3xl border transition-all duration-500 space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ${isActuallyOnline ? 'border-accent/30 opacity-100' : 'border-muted opacity-80'}`}>
           <div className="flex justify-between items-start">
             <div className="space-y-1">
               <h3 className="text-2xl font-black uppercase tracking-tight text-accent leading-none">
@@ -233,9 +232,9 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
                 {isActuallyOnline ? 'Active Session' : 'Last Session'}: {userData.userId}
               </p>
             </div>
-            <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${isActuallyOnline ? 'bg-accent/10 border-accent text-accent' : 'bg-muted border-border text-muted-foreground'}`}>
+            <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${isActuallyOnline ? 'bg-accent/10 border-accent text-accent' : (userData.sharing_status === 'offline' ? 'bg-destructive/10 border-destructive text-destructive' : 'bg-muted border-border text-muted-foreground')}`}>
               <div className={`size-2 rounded-full ${isActuallyOnline ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
-              {isActuallyOnline ? 'live' : (userData.sharing_status === 'offline' ? 'logged out' : 'stale')}
+              {isActuallyOnline ? 'live' : (userData.sharing_status === 'offline' ? 'OFFLINE' : 'stale')}
             </div>
           </div>
 
