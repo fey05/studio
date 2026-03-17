@@ -41,13 +41,20 @@ export type LocationData = {
   battery_level?: number;
 };
 
+// Internal registry for prototype mock sessions
+const mockSessions: Record<string, LocationData> = {};
+
 /**
  * Updates the user's location in Firebase RTDB.
  * Used by the Blind User's device to push coordinates.
  */
 export async function shareLocation(data: LocationData) {
   if (!db) {
-    // If no Firebase config, simulate a console log for debugging
+    // In prototype mode, update the local mock registry
+    mockSessions[data.userId] = {
+      ...data,
+      timestamp: Date.now()
+    };
     console.log("PROTOTYPE MOCK - Sharing Location:", data);
     return;
   }
@@ -70,16 +77,25 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
   if (!db) {
     // Mock simulation for prototype demonstration without active Firebase
     const mockInterval = setInterval(() => {
-      callback({
-        userId,
-        blindName: "Simulated User",
-        latitude: 16.4023 + (Math.random() * 0.005),
-        longitude: 120.5960 + (Math.random() * 0.005),
-        accuracy: 15.5,
-        timestamp: Date.now(),
-        sharing_status: 'live',
-        battery_level: 85 - (Math.random() * 5)
-      });
+      const session = mockSessions[userId];
+      if (session) {
+        // If the user is supposed to be live, simulate movement
+        if (session.sharing_status === 'live') {
+          callback({
+            ...session,
+            latitude: session.latitude + (Math.random() * 0.0001 - 0.00005),
+            longitude: session.longitude + (Math.random() * 0.0001 - 0.00005),
+            timestamp: Date.now(),
+            battery_level: (session.battery_level || 100) - 0.01
+          });
+        } else {
+          // If the user explicitly logged out (offline), send that data
+          callback(session);
+        }
+      } else {
+        // No data found for this user in prototype mode
+        callback(null);
+      }
     }, 5000);
     return () => clearInterval(mockInterval);
   }
@@ -94,7 +110,7 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
  * One-time fetch of the latest known location.
  */
 export async function fetchLocation(userId: string) {
-  if (!db) return null;
+  if (!db) return mockSessions[userId] || null;
   const userRef = ref(db, 'blind_users/' + userId);
   const snapshot = await get(userRef);
   return snapshot.val();
