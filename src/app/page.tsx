@@ -1,4 +1,3 @@
-
 "use client"
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -34,6 +33,50 @@ export default function Home() {
   const orientation = useOrientation();
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
 
+  const triggerEmergency = useCallback(() => {
+    if (showEmergency) return;
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    setShowEmergency(true);
+    setStatus('EMERGENCY ACTIVE');
+    speak("Emergency activated. Left side calls emergency contact. Right side cancels.");
+
+    // Instant location push with emergency flag
+    if (currentUser && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        shareLocation({
+          userId: currentUser.id,
+          blindName: currentUser.blindName,
+          latitude,
+          longitude,
+          accuracy: accuracy || 0,
+          timestamp: Date.now(),
+          sharing_status: 'live',
+          is_emergency: true
+        });
+      });
+    }
+  }, [showEmergency, speak, currentUser]);
+
+  const handleCancelEmergency = useCallback(() => {
+    setShowEmergency(false);
+    speak("Emergency cancelled.");
+    setStatus('Ready');
+
+    if (currentUser && lastCoordsRef.current) {
+      shareLocation({
+        userId: currentUser.id,
+        blindName: currentUser.blindName,
+        latitude: lastCoordsRef.current.lat,
+        longitude: lastCoordsRef.current.lng,
+        accuracy: lastCoordsRef.current.acc,
+        timestamp: Date.now(),
+        sharing_status: 'live',
+        is_emergency: false
+      });
+    }
+  }, [currentUser, speak]);
+
   const handleNavigation = useCallback((dest: { name: string; value: string }) => {
     speak(`Navigating to ${dest.name}`);
     window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
@@ -45,7 +88,7 @@ export default function Home() {
   }, [speak]);
 
   const handleOpenAICamera = useCallback(() => {
-    speak("AI Assistive Camera: Powered by OpenAI.");
+    speak("Opening AI camera.");
     window.location.href = "openai://";
     setTimeout(() => {
       if (document.visibilityState === 'visible') {
@@ -53,14 +96,6 @@ export default function Home() {
       }
     }, 2000);
   }, [speak]);
-
-  const triggerEmergency = useCallback(() => {
-    if (showEmergency) return;
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    setShowEmergency(true);
-    setStatus('Emergency activated.');
-    speak("Emergency activated. Left side calls emergency contact. Right side cancels.");
-  }, [showEmergency, speak]);
 
   const handleWhereAmI = useCallback(() => {
     if (!navigator.geolocation) {
@@ -175,9 +210,10 @@ export default function Home() {
             accuracy: accuracy || 0,
             timestamp: Date.now(),
             sharing_status: status,
-            battery_level: batteryLevel
+            battery_level: batteryLevel,
+            is_emergency: showEmergency
           });
-          if (status === 'live') {
+          if (status === 'live' && !showEmergency) {
             setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
           }
         }, (err) => {
@@ -194,7 +230,8 @@ export default function Home() {
             longitude: lastCoordsRef.current.lng,
             accuracy: lastCoordsRef.current.acc,
             timestamp: Date.now(),
-            sharing_status: 'offline'
+            sharing_status: 'offline',
+            is_emergency: false
           });
         }
       };
@@ -209,7 +246,7 @@ export default function Home() {
         clearInterval(interval);
       };
     }
-  }, [currentUser, currentScreen]);
+  }, [currentUser, currentScreen, showEmergency]);
 
   const handleTouchStart = () => {
     if (showEmergency || currentScreen === 'user-selection') return;
@@ -226,8 +263,7 @@ export default function Home() {
 
   const handleGoBack = async () => {
     if (showEmergency) {
-      setShowEmergency(false);
-      speak("Back.");
+      handleCancelEmergency();
       return;
     }
     
@@ -256,7 +292,8 @@ export default function Home() {
           longitude: lastCoordsRef.current?.lng || 0,
           accuracy: lastCoordsRef.current?.acc || 0,
           timestamp: Date.now(),
-          sharing_status: 'offline'
+          sharing_status: 'offline',
+          is_emergency: false
         });
       }
       
@@ -273,7 +310,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape ready.');
-      speak("Landscape mode. Left side: AI Assistive Camera: Powered by OpenAI. Right side: Maps Navigation: Powered by Google.");
+      speak("Landscape mode. Left side: Open AI camera. Right side: Maps Navigation.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
     }
@@ -368,10 +405,7 @@ export default function Home() {
       {showEmergency && (
         <EmergencyOverlay 
           onCall={() => window.location.href = `tel:${EMERGENCY_NUMBER}`}
-          onCancel={() => {
-            setShowEmergency(false);
-            speak("Emergency cancelled.");
-          }}
+          onCancel={handleCancelEmergency}
         />
       )}
     </div>

@@ -22,7 +22,9 @@ import {
   BatteryLow,
   BatteryWarning,
   Wifi,
-  WifiOff
+  WifiOff,
+  PhoneCall,
+  Navigation
 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { calculateDistance } from '@/lib/geo-utils';
@@ -42,6 +44,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const [now, setNow] = useState(Date.now());
   const { speak } = useSpeech();
   const lastAlertRef = useRef<string>('');
+  const emergencyRef = useRef<boolean>(false);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 5000);
@@ -90,14 +93,22 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, [isTracking, userId]); // Removed userData from dependencies to fix "Awaiting Data" loop
+  }, [isTracking, userId]);
 
   useEffect(() => {
-    if (geofenceStatus === 'alert' && lastAlertRef.current !== 'alert') {
+    if (userData?.is_emergency && !emergencyRef.current) {
+      speak(`EMERGENCY ALERT! ${userData.blindName} has triggered emergency mode.`);
+      if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]);
+    }
+    emergencyRef.current = userData?.is_emergency || false;
+  }, [userData?.is_emergency, userData?.blindName, speak]);
+
+  useEffect(() => {
+    if (geofenceStatus === 'alert' && lastAlertRef.current !== 'alert' && !userData?.is_emergency) {
       speak(`Alert! ${userData?.blindName} has left the safe zone.`);
     }
     lastAlertRef.current = geofenceStatus;
-  }, [geofenceStatus, speak, userData?.blindName]);
+  }, [geofenceStatus, speak, userData?.blindName, userData?.is_emergency]);
 
   const handleTrackToggle = () => {
     if (!isTracking) {
@@ -118,6 +129,34 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
 
   return (
     <div className="h-full flex flex-col p-6 space-y-6 overflow-y-auto pb-24 bg-background">
+      {/* EMERGENCY OVERLAY FOR CARETAKER */}
+      {userData?.is_emergency && isActuallyOnline && (
+        <div className="fixed inset-0 z-[100] bg-destructive animate-pulse flex flex-col items-center justify-center p-8 text-center space-y-8">
+          <div className="w-32 h-32 rounded-full bg-white flex items-center justify-center shadow-[0_0_50px_rgba(255,255,255,0.8)]">
+            <ShieldAlert className="size-20 text-destructive" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-5xl font-black uppercase tracking-tighter text-white">EMERGENCY ACTIVE</h2>
+            <p className="text-xl font-bold text-white/80 uppercase tracking-widest">{userData.blindName} Needs Help!</p>
+          </div>
+          <div className="w-full grid grid-cols-1 gap-4 max-w-sm">
+            <Button 
+              onClick={() => window.open(`https://www.google.com/maps?q=${userData.latitude},${userData.longitude}`, '_blank')}
+              className="h-20 bg-white text-destructive hover:bg-white/90 text-2xl font-black rounded-3xl"
+            >
+              <Navigation className="size-8 mr-2" /> MAP LOCATION
+            </Button>
+            <Button 
+              variant="outline" 
+              className="h-20 border-white text-white hover:bg-white/10 text-xl font-black rounded-3xl"
+              onClick={() => window.location.href = `tel:${USERS[userId as keyof typeof USERS]?.id === 'feyha' ? '09456985907' : '09456985907'}`}
+            >
+              <PhoneCall className="size-6 mr-2" /> CALL USER
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-4">
         <div className="flex justify-between items-center">
           <h2 className="text-3xl font-black uppercase tracking-tighter text-accent flex items-center gap-3 glow-text-accent">
@@ -203,7 +242,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
         </Alert>
       )}
 
-      {geofenceStatus === 'alert' && isActuallyOnline && (
+      {geofenceStatus === 'alert' && isActuallyOnline && !userData?.is_emergency && (
         <Alert variant="destructive" className="bg-destructive/20 border-destructive animate-pulse">
           <ShieldAlert className="h-5 w-5" />
           <AlertTitle className="font-black uppercase tracking-tighter">Out of Bounds Alert</AlertTitle>

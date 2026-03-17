@@ -3,7 +3,6 @@ import { getDatabase, ref, set, onValue, serverTimestamp, get } from 'firebase/d
 
 /**
  * PASTE YOUR FIREBASE CONFIG HERE
- * You can get this from your Firebase Console -> Project Settings -> General -> Web Apps
  */
 const firebaseConfig = {
   apiKey: "YOUR_API_KEY",
@@ -18,7 +17,6 @@ const firebaseConfig = {
 // Initialize Firebase
 let db: any = null;
 try {
-  // Only attempt to initialize if the config is filled in
   if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
     const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
     db = getDatabase(app);
@@ -38,18 +36,14 @@ export type LocationData = {
   timestamp: number;
   sharing_status: 'online' | 'offline' | 'live';
   battery_level?: number;
+  is_emergency?: boolean;
 };
 
-// Internal registry for prototype mock sessions to simulate Firebase RTDB persistence
+// Internal registry for prototype mock sessions
 const mockSessions: Record<string, LocationData> = {};
 
-/**
- * Updates the user's location.
- * Used by the Blind User's device to push coordinates.
- */
 export async function shareLocation(data: LocationData) {
   if (!db) {
-    // In prototype mode, update the local mock registry immediately
     mockSessions[data.userId] = {
       ...data,
       timestamp: Date.now()
@@ -67,24 +61,19 @@ export async function shareLocation(data: LocationData) {
   }
 }
 
-/**
- * Listens for real-time updates for a specific user ID.
- */
 export function listenToLocation(userId: string, callback: (data: LocationData | null) => void) {
   if (!db) {
-    // Call immediately for initial state
+    // Initial call
     callback(mockSessions[userId] || null);
 
-    // Mock simulation for prototype demonstration
     const mockInterval = setInterval(() => {
       const session = mockSessions[userId];
       if (session) {
         if (session.sharing_status === 'live') {
-          // Simulate slight movement for live tracking
           const updated = {
             ...session,
-            latitude: session.latitude + (Math.random() * 0.0001 - 0.00005),
-            longitude: session.longitude + (Math.random() * 0.0001 - 0.00005),
+            latitude: session.is_emergency ? session.latitude : session.latitude + (Math.random() * 0.0001 - 0.00005),
+            longitude: session.is_emergency ? session.longitude : session.longitude + (Math.random() * 0.0001 - 0.00005),
             timestamp: Date.now(),
             battery_level: Math.max(0, (session.battery_level || 100) - 0.01)
           };
@@ -96,7 +85,7 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
       } else {
         callback(null);
       }
-    }, 3000);
+    }, 1000); // Faster updates for prototype
     return () => clearInterval(mockInterval);
   }
 
@@ -106,9 +95,6 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
   });
 }
 
-/**
- * One-time fetch of the latest known location.
- */
 export async function fetchLocation(userId: string) {
   if (!db) return mockSessions[userId] || null;
   const userRef = ref(db, 'blind_users/' + userId);
