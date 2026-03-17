@@ -333,7 +333,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
               <h3 className="text-xs font-black uppercase tracking-widest text-accent flex items-center gap-2">
                 <HistoryIcon className="size-4" /> Movement History
               </h3>
-              <span className="text-[9px] font-bold text-muted-foreground uppercase">15m Intervals</span>
+              <span className="text-[9px] font-bold text-muted-foreground uppercase">5m Intervals</span>
             </div>
             <div className="divide-y divide-border/50">
               {userData.history && userData.history.length > 0 ? (

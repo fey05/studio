@@ -21,8 +21,8 @@ import { MapPin } from 'lucide-react';
 type Screen = 'user-selection' | 'blind-login' | 'caretaker-login' | 'intro' | 'landscape' | 'destination' | 'caretaker';
 type CaretakerRole = 'caretaker' | 'admin' | null;
 
-// History logging interval: 15 minutes
-const HISTORY_INTERVAL = 15 * 60 * 1000; 
+// History logging interval: 5 minutes
+const HISTORY_INTERVAL = 5 * 60 * 1000; 
 
 export default function Home() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('user-selection');
@@ -215,7 +215,7 @@ export default function Home() {
           const existingData = await fetchLocation(currentUser.id);
           let history: HistoryPoint[] = existingData?.history || [];
 
-          // Log history every 15 minutes (or on first track)
+          // Log history every 5 minutes (or on first track)
           if (lastHistoryTimestampRef.current === 0 || now - lastHistoryTimestampRef.current >= HISTORY_INTERVAL) {
             history = [{ latitude, longitude, timestamp: now }, ...history].slice(0, 5);
             lastHistoryTimestampRef.current = now;
