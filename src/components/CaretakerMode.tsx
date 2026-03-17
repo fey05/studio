@@ -1,12 +1,15 @@
+
 "use client"
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { listenToLocation, LocationData } from '@/lib/firebase-utils';
 import { useSpeech } from '@/hooks/use-speech';
-import { USERS } from '@/lib/constants';
+import { USERS, UserProfile, Destination } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
-import { Search, Map, Users, MapPin, Radio, LayoutDashboard, Shield } from 'lucide-react';
+import { Search, Map, Users, MapPin, Radio, LayoutDashboard, Shield, Bell, BellOff, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { calculateDistance } from '@/lib/geo-utils';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface CaretakerModeProps {
   onBack: () => void;
@@ -14,21 +17,29 @@ interface CaretakerModeProps {
 }
 
 export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
-  // If role is caretaker, default to feyha. If admin, default to sample2 (Sample User One).
-  const [userId, setUserId] = useState(role === 'caretaker' ? 'feyha' : 'sample2');
+  const [userId, setUserId] = useState(role === 'caretaker' ? 'feyha' : 'guest');
   const [userData, setUserData] = useState<LocationData | null>(null);
   const [isTracking, setIsTracking] = useState(false);
+  const [safeZoneType, setSafeZoneType] = useState<'none' | 'home' | 'pclu' | 'csi'>('none');
+  const [geofenceRadius] = useState(200); // 200 meters safe radius
   const { speak } = useSpeech();
 
-  // Filter accessible users based on role
   const accessibleUsers = useMemo(() => {
     const allUsers = Object.values(USERS);
-    if (role === 'admin') {
-      return allUsers;
-    }
-    // Caretaker can only view feyha (Faith)
+    if (role === 'admin') return allUsers;
     return allUsers.filter(u => u.id === 'feyha');
   }, [role]);
+
+  const currentUserProfile = useMemo(() => USERS[userId as keyof typeof USERS], [userId]);
+
+  const geofenceStatus = useMemo(() => {
+    if (safeZoneType === 'none' || !userData || !currentUserProfile) return 'inactive';
+    
+    const zone = currentUserProfile[safeZoneType] as Destination;
+    const distance = calculateDistance(userData.latitude, userData.longitude, zone.lat, zone.lng);
+    
+    return distance <= geofenceRadius ? 'safe' : 'alert';
+  }, [safeZoneType, userData, currentUserProfile, geofenceRadius]);
 
   // Handle Real-time Firebase Listening
   useEffect(() => {
@@ -36,8 +47,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
     if (isTracking && userId) {
       unsubscribe = listenToLocation(userId, (data) => {
         if (data && (!userData || data.timestamp !== userData.timestamp)) {
-          // Announcement for caretaker when identification happens
-          if (!userData) speak("The blind user’s current location has been identified.");
           setUserData(data);
         }
       });
@@ -45,11 +54,19 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
     return () => {
       if (unsubscribe) unsubscribe();
     };
-  }, [isTracking, userId, speak, userData]);
+  }, [isTracking, userId, userData]);
+
+  // Geofence Voice Alert for Caretaker
+  useEffect(() => {
+    if (geofenceStatus === 'alert') {
+      speak(`Alert! ${userData?.blindName} has left the safe zone.`);
+    }
+  }, [geofenceStatus, speak, userData?.blindName]);
 
   const handleTrackToggle = () => {
     if (!isTracking) {
       setIsTracking(true);
+      speak("Tracking started.");
     } else {
       setIsTracking(false);
       speak("Tracking paused.");
@@ -67,36 +84,82 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
           </h2>
         </div>
         
-        <div className="space-y-2">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-70">
-            {role === 'admin' ? 'Select User Account' : 'Authorized Account: Faith'}
-          </p>
-          <div className="flex gap-2">
+        <div className="grid grid-cols-1 gap-4">
+          <div className="space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-70">
+              {role === 'admin' ? 'Select User Account' : 'Authorized Account: Faith'}
+            </p>
+            <div className="flex gap-2">
+              <Select 
+                value={userId} 
+                onValueChange={(val) => { setUserId(val); setIsTracking(false); setUserData(null); setSafeZoneType('none'); }}
+                disabled={role === 'caretaker'}
+              >
+                <SelectTrigger className="h-14 bg-card border-border rounded-xl font-bold flex-1 text-lg">
+                  <SelectValue placeholder="Select User" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accessibleUsers.map((user) => (
+                    <SelectItem key={user.id} value={user.id}>
+                      {user.blindName} ({user.id})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button 
+                onClick={handleTrackToggle} 
+                className={`h-14 w-14 rounded-xl transition-all shadow-lg ${isTracking ? 'bg-destructive glow-accent' : 'bg-accent text-accent-foreground'}`}
+              >
+                {isTracking ? <Radio className="size-6 animate-pulse" /> : <Search className="size-6" />}
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-70">
+              Safe Zone / Geofence
+            </p>
             <Select 
-              value={userId} 
-              onValueChange={(val) => { setUserId(val); setIsTracking(false); setUserData(null); }}
-              disabled={role === 'caretaker'}
+              value={safeZoneType} 
+              onValueChange={(val: any) => setSafeZoneType(val)}
+              disabled={!isTracking}
             >
-              <SelectTrigger className="h-14 bg-card border-border rounded-xl font-bold flex-1 text-lg">
-                <SelectValue placeholder="Select User" />
+              <SelectTrigger className="h-14 bg-card border-border rounded-xl font-bold text-lg">
+                <div className="flex items-center gap-2">
+                  {safeZoneType === 'none' ? <BellOff className="size-4" /> : <Bell className="size-4 text-accent" />}
+                  <SelectValue placeholder="Set Safe Zone" />
+                </div>
               </SelectTrigger>
               <SelectContent>
-                {accessibleUsers.map((user) => (
-                  <SelectItem key={user.id} value={user.id}>
-                    {user.blindName} ({user.id})
-                  </SelectItem>
-                ))}
+                <SelectItem value="none">No Geofence</SelectItem>
+                <SelectItem value="home">Home Area (200m)</SelectItem>
+                <SelectItem value="pclu">School Area (200m)</SelectItem>
+                <SelectItem value="csi">Hospital Area (200m)</SelectItem>
               </SelectContent>
             </Select>
-            <Button 
-              onClick={handleTrackToggle} 
-              className={`h-14 w-14 rounded-xl transition-all shadow-lg ${isTracking ? 'bg-destructive glow-accent' : 'bg-accent text-accent-foreground'}`}
-            >
-              {isTracking ? <Radio className="size-6 animate-pulse" /> : <Search className="size-6" />}
-            </Button>
           </div>
         </div>
       </div>
+
+      {geofenceStatus === 'alert' && (
+        <Alert variant="destructive" className="bg-destructive/20 border-destructive animate-pulse">
+          <ShieldAlert className="h-5 w-5" />
+          <AlertTitle className="font-black uppercase tracking-tighter">Out of Bounds Alert</AlertTitle>
+          <AlertDescription className="font-bold text-xs">
+            User has exited the {safeZoneType.toUpperCase()} safe zone!
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {geofenceStatus === 'safe' && (
+        <Alert className="bg-emerald-500/10 border-emerald-500/50 text-emerald-500">
+          <ShieldCheck className="h-5 w-5" />
+          <AlertTitle className="font-black uppercase tracking-tighter">Safe Zone Active</AlertTitle>
+          <AlertDescription className="font-bold text-xs">
+            User is within the secured perimeter.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {userData ? (
         <div className="bg-card p-6 rounded-3xl border border-accent/30 space-y-6 animate-in fade-in zoom-in-95 duration-500 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
@@ -131,6 +194,19 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
               <span className="opacity-40">GPS Accuracy</span>
               <span className="text-accent">{userData.accuracy.toFixed(1)}m</span>
             </div>
+            {safeZoneType !== 'none' && (
+              <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
+                <span className="opacity-40">Zone Distance</span>
+                <span className={geofenceStatus === 'alert' ? 'text-destructive' : 'text-emerald-500'}>
+                  {calculateDistance(
+                    userData.latitude, 
+                    userData.longitude, 
+                    currentUserProfile[safeZoneType].lat, 
+                    currentUserProfile[safeZoneType].lng
+                  ).toFixed(0)}m
+                </span>
+              </div>
+            )}
             <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
               <span className="opacity-40">Sync Time</span>
               <span className="text-white">{new Date(userData.timestamp).toLocaleTimeString()}</span>
