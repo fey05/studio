@@ -63,6 +63,13 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
         return;
       }
 
+      // "network" error is transient and happens when connection is lost.
+      // We ignore it to prevent the error overlay; onend will handle the restart.
+      if (event.error === 'network') {
+        isStartedRef.current = false;
+        return;
+      }
+
       console.error('Speech recognition error:', event.error);
       
       if (event.error === 'not-allowed') {
@@ -70,7 +77,7 @@ export function useVoiceCommands({ onCommand, enabled, speak }: VoiceCommandsPro
         speak("Microphone access denied. Voice commands disabled.");
       }
       
-      if (event.error === 'aborted' || event.error === 'network') {
+      if (event.error === 'aborted') {
         isStartedRef.current = false;
       }
     };
