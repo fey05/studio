@@ -32,14 +32,16 @@ export default function Home() {
   const [status, setStatus] = useState('Welcome to S.P.A.R.K.');
   const lastCoordsRef = useRef<{lat: number, lng: number, acc: number} | null>(null);
   const lastHistoryTimestampRef = useRef<number>(0);
+  const batteryWarningRef = useRef<boolean>(false);
   
   const { speak, stop, repeat, isSpeaking } = useSpeech();
   const orientation = useOrientation();
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const vibrateInterval = useRef<NodeJS.Timeout | null>(null);
 
   const triggerEmergency = useCallback(() => {
     if (showEmergency) return;
-    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    if (navigator.vibrate) navigator.vibrate([500]);
     setShowEmergency(true);
     setStatus('EMERGENCY ACTIVE');
     speak("Emergency activated. Left side calls emergency contact. Right side cancels.");
@@ -47,7 +49,6 @@ export default function Home() {
     if (currentUser && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(async (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
-        // Fetch existing history to avoid overwriting
         const existingData = await fetchLocation(currentUser.id);
         shareLocation({
           userId: currentUser.id,
@@ -85,6 +86,7 @@ export default function Home() {
 
   const handleNavigation = useCallback((dest: { name: string; value: string }) => {
     speak(`Navigating to ${dest.name}`);
+    if (navigator.vibrate) navigator.vibrate(50);
     window.location.href = `googlemaps://?q=${encodeURIComponent(dest.value)}&mode=w`;
     setTimeout(() => {
       if (document.visibilityState === 'visible') {
@@ -95,10 +97,9 @@ export default function Home() {
 
   const handleOpenAICamera = useCallback(() => {
     speak("Opening AI Assistive camera.");
-    // Deep link for ChatGPT app
+    if (navigator.vibrate) navigator.vibrate(50);
     window.location.href = "openai://";
     
-    // Fallback if app is not installed
     setTimeout(() => {
       if (document.visibilityState === 'visible') {
         window.open("https://chatgpt.com", "_blank");
@@ -112,6 +113,7 @@ export default function Home() {
       return;
     }
     
+    if (navigator.vibrate) navigator.vibrate(50);
     setStatus('Checking location...');
     speak("Checking your location. Please stay still.");
 
@@ -193,7 +195,17 @@ export default function Home() {
         if ('getBattery' in navigator) {
           try {
             const battery: any = await (navigator as any).getBattery();
-            return battery.level * 100;
+            const level = battery.level * 100;
+            
+            // Audio alert for low battery
+            if (level <= 20 && !batteryWarningRef.current) {
+              speak("Warning: Battery low. Please charge your device soon.");
+              batteryWarningRef.current = true;
+            } else if (level > 25) {
+              batteryWarningRef.current = false;
+            }
+            
+            return level;
           } catch (e) {
             return undefined;
           }
@@ -211,11 +223,9 @@ export default function Home() {
           const { latitude, longitude, accuracy } = pos.coords;
           lastCoordsRef.current = { lat: latitude, lng: longitude, acc: accuracy || 0 };
           
-          // Fetch existing data to preserve history
           const existingData = await fetchLocation(currentUser.id);
           let history: HistoryPoint[] = existingData?.history || [];
 
-          // Log history every 5 minutes (or on first track)
           if (lastHistoryTimestampRef.current === 0 || now - lastHistoryTimestampRef.current >= HISTORY_INTERVAL) {
             history = [{ latitude, longitude, timestamp: now }, ...history].slice(0, 5);
             lastHistoryTimestampRef.current = now;
@@ -244,7 +254,6 @@ export default function Home() {
 
       const handleUnload = async () => {
         if (currentUser && lastCoordsRef.current) {
-          // Preserve history on unload
           const existingData = await fetchLocation(currentUser.id);
           shareLocation({
             userId: currentUser.id,
@@ -262,7 +271,6 @@ export default function Home() {
 
       window.addEventListener('beforeunload', handleUnload);
 
-      // Perform initial track immediately
       track('live');
       interval = setInterval(() => track('live'), 5000);
 
@@ -271,18 +279,31 @@ export default function Home() {
         clearInterval(interval);
       };
     }
-  }, [currentUser, currentScreen, showEmergency]);
+  }, [currentUser, currentScreen, showEmergency, speak]);
 
   const handleTouchStart = () => {
     if (showEmergency || currentScreen === 'user-selection' || currentScreen === 'blind-login') return;
+    
+    // Vibrate feedback on start of long press
+    if (navigator.vibrate) navigator.vibrate(50);
+    
+    // Visual/Haptic countdown simulation
+    vibrateInterval.current = setInterval(() => {
+      if (navigator.vibrate) navigator.vibrate(100);
+    }, 500);
+
     longPressTimer.current = setTimeout(() => {
+      if (vibrateInterval.current) clearInterval(vibrateInterval.current);
       triggerEmergency();
-    }, 3000);
+    }, 3000); // 3 seconds requirement
   };
 
   const handleTouchEnd = () => {
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
+    }
+    if (vibrateInterval.current) {
+      clearInterval(vibrateInterval.current);
     }
   };
 
@@ -310,9 +331,7 @@ export default function Home() {
 
     if (currentScreen === 'landscape' || currentScreen === 'intro') {
       if (currentUser) {
-        // Fetch existing history to ensure it's not cleared on logout
         const existingData = await fetchLocation(currentUser.id);
-        
         shareLocation({
           userId: currentUser.id,
           blindName: currentUser.blindName,
@@ -340,6 +359,8 @@ export default function Home() {
       setCurrentScreen('landscape');
       setStatus('Landscape ready.');
       speak("Landscape mode. Left side: AI Assistive camera. Right side: Maps Navigation.");
+      // Landscape haptic
+      if (navigator.vibrate) navigator.vibrate([100, 100, 100]);
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
     }
@@ -376,6 +397,7 @@ export default function Home() {
               setCurrentScreen('intro');
               setStatus('Logged in.');
               speak("Voice control enabled. You can say: Where am I, Go Home, or Call Caretaker.");
+              if (navigator.vibrate) navigator.vibrate(200); // Login haptic
             }} 
             onBack={() => setCurrentScreen('user-selection')}
           />

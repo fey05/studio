@@ -1,0 +1,23 @@
+{
+  "name": "S.P.A.R.K. System",
+  "short_name": "SPARK",
+  "description": "Smart Portable Assistive Range-Sensing Kit",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#00d2ff",
+  "icons": [
+    {
+      "src": "https://picsum.photos/seed/spark/192/192",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://picsum.photos/seed/spark/512/512",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

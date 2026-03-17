@@ -41,7 +41,6 @@ interface CaretakerModeProps {
 export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const [userId, setUserId] = useState(role === 'caretaker' ? 'feyha' : 'guest');
   const [userData, setUserData] = useState<LocationData | null>(null);
-  // Default to true so it starts tracking immediately on selection
   const [isTracking, setIsTracking] = useState(true);
   const [safeZoneType, setSafeZoneType] = useState<'none' | 'home' | 'pclu' | 'csi'>('none');
   const [geofenceRadius] = useState(200);
