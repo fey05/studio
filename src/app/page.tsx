@@ -95,7 +95,10 @@ export default function Home() {
 
   const handleOpenAICamera = useCallback(() => {
     speak("Opening AI Assistive camera.");
+    // Deep link for ChatGPT app
     window.location.href = "openai://";
+    
+    // Fallback if app is not installed
     setTimeout(() => {
       if (document.visibilityState === 'visible') {
         window.open("https://chatgpt.com", "_blank");

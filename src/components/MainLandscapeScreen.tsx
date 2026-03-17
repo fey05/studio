@@ -13,7 +13,7 @@ export function MainLandscapeScreen({ onOpenAI, onOpenMaps }: MainLandscapeScree
       <button 
         onClick={onOpenAI}
         className="flex-1 flex flex-col items-center justify-center p-8 bg-primary/5 hover:bg-primary/10 transition-all border-r-4 border-border/40 group active:bg-primary/20"
-        aria-label="Open AI Assistive Camera: Powered by OpenAI - Left Side"
+        aria-label="Open AI Assistive camera: Powered by OpenAI - Left Side"
       >
         <div className="w-32 h-32 rounded-full bg-primary/20 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform glow-primary border-8 border-primary/40">
           <BrainCircuit className="size-20 text-primary" />
