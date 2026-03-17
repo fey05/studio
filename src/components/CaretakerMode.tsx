@@ -59,24 +59,31 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
 
   const isStale = useMemo(() => {
     if (!userData) return false;
+    // If the data explicitly says offline, it's not "stale", it's just disconnected.
+    if (userData.sharing_status === 'offline') return true;
     return (now - userData.timestamp) > 60000; // Older than 1 minute
   }, [userData, now]);
 
+  const isActuallyOnline = useMemo(() => {
+    if (!userData) return false;
+    return userData.sharing_status === 'live' && !isStale;
+  }, [userData, isStale]);
+
   const geofenceStatus = useMemo(() => {
-    if (safeZoneType === 'none' || !userData || !currentUserProfile) return 'inactive';
+    if (safeZoneType === 'none' || !userData || !currentUserProfile || !isActuallyOnline) return 'inactive';
     
     const zone = currentUserProfile[safeZoneType] as Destination;
     const distance = calculateDistance(userData.latitude, userData.longitude, zone.lat, zone.lng);
     
     return distance <= geofenceRadius ? 'safe' : 'alert';
-  }, [safeZoneType, userData, currentUserProfile, geofenceRadius]);
+  }, [safeZoneType, userData, currentUserProfile, geofenceRadius, isActuallyOnline]);
 
   // Handle Real-time Firebase Listening
   useEffect(() => {
     let unsubscribe: () => void;
     if (isTracking && userId) {
       unsubscribe = listenToLocation(userId, (data) => {
-        if (data && (!userData || data.timestamp !== userData.timestamp)) {
+        if (data && (!userData || data.timestamp !== userData.timestamp || data.sharing_status !== userData.sharing_status)) {
           setUserData(data);
         }
       });
@@ -178,7 +185,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
         </div>
       </div>
 
-      {isStale && (
+      {isStale && userData?.sharing_status !== 'offline' && (
         <Alert variant="destructive" className="bg-yellow-500/10 border-yellow-500/50 text-yellow-500 animate-pulse">
           <AlertTriangle className="h-5 w-5" />
           <AlertTitle className="font-black uppercase tracking-tighter">Connection Interrupted</AlertTitle>
@@ -188,7 +195,17 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
         </Alert>
       )}
 
-      {geofenceStatus === 'alert' && !isStale && (
+      {userData?.sharing_status === 'offline' && (
+        <Alert className="bg-muted border-border text-muted-foreground">
+          <WifiOff className="h-5 w-5" />
+          <AlertTitle className="font-black uppercase tracking-tighter">User Offline</AlertTitle>
+          <AlertDescription className="font-bold text-xs">
+            User has logged out of the application.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {geofenceStatus === 'alert' && isActuallyOnline && (
         <Alert variant="destructive" className="bg-destructive/20 border-destructive animate-pulse">
           <ShieldAlert className="h-5 w-5" />
           <AlertTitle className="font-black uppercase tracking-tighter">Out of Bounds Alert</AlertTitle>
@@ -198,7 +215,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
         </Alert>
       )}
 
-      {geofenceStatus === 'safe' && !isStale && (
+      {geofenceStatus === 'safe' && isActuallyOnline && (
         <Alert className="bg-emerald-500/10 border-emerald-500/50 text-emerald-500">
           <ShieldCheck className="h-5 w-5" />
           <AlertTitle className="font-black uppercase tracking-tighter">Safe Zone Active</AlertTitle>
@@ -209,19 +226,19 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
       )}
 
       {userData ? (
-        <div className={`bg-card p-6 rounded-3xl border transition-all duration-500 space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ${isStale ? 'border-yellow-500/30' : 'border-accent/30'}`}>
+        <div className={`bg-card p-6 rounded-3xl border transition-all duration-500 space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ${isActuallyOnline ? 'border-accent/30' : 'border-muted'}`}>
           <div className="flex justify-between items-start">
             <div className="space-y-1">
               <h3 className="text-2xl font-black uppercase tracking-tight text-accent leading-none">
                 {userData.blindName}
               </h3>
               <p className="text-[10px] font-black tracking-[0.2em] text-muted-foreground uppercase">
-                {isStale ? 'Backup Data' : 'Active Session'}: {userData.userId}
+                {isActuallyOnline ? 'Active Session' : 'Last Session'}: {userData.userId}
               </p>
             </div>
-            <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${userData.sharing_status === 'live' && !isStale ? 'bg-accent/10 border-accent text-accent' : 'bg-muted border-border text-muted-foreground'}`}>
-              <div className={`size-2 rounded-full ${userData.sharing_status === 'live' && !isStale ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
-              {isStale ? 'stale' : userData.sharing_status}
+            <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${isActuallyOnline ? 'bg-accent/10 border-accent text-accent' : 'bg-muted border-border text-muted-foreground'}`}>
+              <div className={`size-2 rounded-full ${isActuallyOnline ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
+              {isActuallyOnline ? 'live' : (userData.sharing_status === 'offline' ? 'logged out' : 'stale')}
             </div>
           </div>
 
@@ -236,15 +253,15 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
             <div className="flex flex-col items-center gap-1 border-x border-border/50">
               <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Connection</span>
               <div className="flex items-center gap-1">
-                {isStale ? <WifiOff className="size-4 text-destructive" /> : <Wifi className="size-4 text-emerald-500" />}
-                <span className="text-xs font-black uppercase">{isStale ? 'Offline' : 'Online'}</span>
+                {isActuallyOnline ? <Wifi className="size-4 text-emerald-500" /> : <WifiOff className="size-4 text-destructive" />}
+                <span className="text-xs font-black uppercase">{isActuallyOnline ? 'Online' : 'Offline'}</span>
               </div>
             </div>
             <div className="flex flex-col items-center gap-1">
               <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Sharing</span>
               <div className="flex items-center gap-1">
-                <div className={`size-3 rounded-full ${userData.sharing_status === 'live' ? 'bg-accent animate-pulse' : 'bg-muted'}`} />
-                <span className="text-xs font-black uppercase">Active</span>
+                <div className={`size-3 rounded-full ${isActuallyOnline ? 'bg-accent animate-pulse' : 'bg-muted'}`} />
+                <span className="text-xs font-black uppercase">{isActuallyOnline ? 'Active' : 'Paused'}</span>
               </div>
             </div>
           </div>
@@ -288,11 +305,11 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
 
           <Button 
             onClick={() => window.open(`https://www.google.com/maps?q=${userData.latitude},${userData.longitude}`, '_blank')}
-            className={`w-full h-16 rounded-2xl border-2 font-black uppercase tracking-widest transition-all ${isStale ? 'border-yellow-500 text-yellow-500' : 'border-accent text-accent hover:bg-accent hover:text-accent-foreground'}`}
+            className={`w-full h-16 rounded-2xl border-2 font-black uppercase tracking-widest transition-all ${isActuallyOnline ? 'border-accent text-accent hover:bg-accent hover:text-accent-foreground' : 'border-yellow-500 text-yellow-500'}`}
             variant="outline"
           >
             <Map className="size-6 mr-2" /> 
-            {isStale ? 'Map Last Known Pos' : 'Open Live Map'}
+            {isActuallyOnline ? 'Open Live Map' : 'Map Last Position'}
           </Button>
         </div>
       ) : (

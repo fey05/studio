@@ -160,7 +160,7 @@ export default function Home() {
         return undefined;
       };
 
-      const track = async () => {
+      const track = async (status: 'live' | 'offline' = 'live') => {
         if (!navigator.geolocation) return;
         
         const batteryLevel = await getBatteryLevel();
@@ -174,20 +174,33 @@ export default function Home() {
             longitude,
             accuracy: accuracy || 0,
             timestamp: Date.now(),
-            sharing_status: 'live',
+            sharing_status: status,
             battery_level: batteryLevel
           });
-          setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
+          if (status === 'live') {
+            setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
+          }
         }, (err) => {
           console.warn("Location update failed", err);
         }, { enableHighAccuracy: true });
       };
 
-      track();
-      interval = setInterval(track, 5000);
-    }
+      // Handle explicit tab close/refresh
+      const handleUnload = () => {
+        // Send a final offline signal if possible (synchronous-ish)
+        track('offline');
+      };
 
-    return () => clearInterval(interval);
+      window.addEventListener('beforeunload', handleUnload);
+
+      track();
+      interval = setInterval(() => track('live'), 5000);
+
+      return () => {
+        window.removeEventListener('beforeunload', handleUnload);
+        clearInterval(interval);
+      };
+    }
   }, [currentUser, currentScreen]);
 
   const handleTouchStart = () => {
@@ -203,7 +216,7 @@ export default function Home() {
     }
   };
 
-  const handleGoBack = () => {
+  const handleGoBack = async () => {
     if (showEmergency) {
       setShowEmergency(false);
       speak("Back.");
@@ -226,7 +239,23 @@ export default function Home() {
       return;
     }
 
+    // When logging out from the main blind user app:
     if (currentScreen === 'landscape' || currentScreen === 'intro') {
+      // Set status to offline in Firebase before clearing state
+      if (currentUser && navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition((pos) => {
+           shareLocation({
+            userId: currentUser.id,
+            blindName: currentUser.blindName,
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy || 0,
+            timestamp: Date.now(),
+            sharing_status: 'offline'
+          });
+        });
+      }
+      
       setCurrentScreen('blind-login');
       setCurrentUser(null);
       return;
