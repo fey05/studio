@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSpeech } from '@/hooks/use-speech';
 import { useOrientation } from '@/hooks/use-orientation';
 import { useVoiceCommands } from '@/hooks/use-voice-commands';
-import { USERS, UserProfile, EMERGENCY_NUMBER } from '@/lib/constants';
+import { UserProfile, EMERGENCY_NUMBER } from '@/lib/constants';
 import { LoginScreen } from '@/components/LoginScreen';
 import { CaretakerLoginScreen } from '@/components/CaretakerLoginScreen';
 import { UserSelectionScreen } from '@/components/UserSelectionScreen';
@@ -148,9 +148,23 @@ export default function Home() {
     let interval: NodeJS.Timeout;
     
     if (currentUser && currentScreen !== 'user-selection' && currentScreen !== 'blind-login') {
-      const track = () => {
+      const getBatteryLevel = async () => {
+        if ('getBattery' in navigator) {
+          try {
+            const battery: any = await (navigator as any).getBattery();
+            return battery.level * 100;
+          } catch (e) {
+            return undefined;
+          }
+        }
+        return undefined;
+      };
+
+      const track = async () => {
         if (!navigator.geolocation) return;
         
+        const batteryLevel = await getBatteryLevel();
+
         navigator.geolocation.getCurrentPosition((pos) => {
           const { latitude, longitude, accuracy } = pos.coords;
           shareLocation({
@@ -160,7 +174,8 @@ export default function Home() {
             longitude,
             accuracy: accuracy || 0,
             timestamp: Date.now(),
-            sharing_status: 'live'
+            sharing_status: 'live',
+            battery_level: batteryLevel
           });
           setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
         }, (err) => {

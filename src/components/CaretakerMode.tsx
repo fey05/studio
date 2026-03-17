@@ -1,3 +1,4 @@
+
 "use client"
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -5,7 +6,25 @@ import { listenToLocation, LocationData } from '@/lib/firebase-utils';
 import { useSpeech } from '@/hooks/use-speech';
 import { USERS, Destination } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
-import { Search, Map, MapPin, Radio, LayoutDashboard, Shield, Bell, BellOff, ShieldAlert, ShieldCheck, Clock, AlertTriangle } from 'lucide-react';
+import { 
+  Search, 
+  Map, 
+  MapPin, 
+  Radio, 
+  LayoutDashboard, 
+  Shield, 
+  Bell, 
+  BellOff, 
+  ShieldAlert, 
+  ShieldCheck, 
+  Clock, 
+  AlertTriangle,
+  Battery,
+  BatteryLow,
+  BatteryWarning,
+  Wifi,
+  WifiOff
+} from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { calculateDistance } from '@/lib/geo-utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -83,6 +102,13 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
       speak("Tracking paused.");
       setUserData(null);
     }
+  };
+
+  const BatteryIcon = ({ level }: { level?: number }) => {
+    if (level === undefined) return <Battery className="size-4 opacity-20" />;
+    if (level < 20) return <BatteryLow className="size-4 text-destructive animate-pulse" />;
+    if (level < 50) return <BatteryWarning className="size-4 text-yellow-500" />;
+    return <Battery className="size-4 text-emerald-500" />;
   };
 
   return (
@@ -196,6 +222,30 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
             <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${userData.sharing_status === 'live' && !isStale ? 'bg-accent/10 border-accent text-accent' : 'bg-muted border-border text-muted-foreground'}`}>
               <div className={`size-2 rounded-full ${userData.sharing_status === 'live' && !isStale ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
               {isStale ? 'stale' : userData.sharing_status}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 bg-black/20 p-4 rounded-2xl">
+            <div className="flex flex-col items-center gap-1">
+              <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Battery</span>
+              <div className="flex items-center gap-1">
+                <BatteryIcon level={userData.battery_level} />
+                <span className="text-xs font-black">{userData.battery_level ? Math.round(userData.battery_level) : '--'}%</span>
+              </div>
+            </div>
+            <div className="flex flex-col items-center gap-1 border-x border-border/50">
+              <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Connection</span>
+              <div className="flex items-center gap-1">
+                {isStale ? <WifiOff className="size-4 text-destructive" /> : <Wifi className="size-4 text-emerald-500" />}
+                <span className="text-xs font-black uppercase">{isStale ? 'Offline' : 'Online'}</span>
+              </div>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <span className="text-[8px] font-black text-muted-foreground uppercase tracking-widest">Sharing</span>
+              <div className="flex items-center gap-1">
+                <div className={`size-3 rounded-full ${userData.sharing_status === 'live' ? 'bg-accent animate-pulse' : 'bg-muted'}`} />
+                <span className="text-xs font-black uppercase">Active</span>
+              </div>
             </div>
           </div>
 

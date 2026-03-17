@@ -38,6 +38,7 @@ export type LocationData = {
   accuracy: number;
   timestamp: number;
   sharing_status: 'online' | 'offline' | 'live';
+  battery_level?: number;
 };
 
 /**
@@ -76,7 +77,8 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
         longitude: 120.5960 + (Math.random() * 0.005),
         accuracy: 15.5,
         timestamp: Date.now(),
-        sharing_status: 'live'
+        sharing_status: 'live',
+        battery_level: 85 - (Math.random() * 5)
       });
     }, 5000);
     return () => clearInterval(mockInterval);
