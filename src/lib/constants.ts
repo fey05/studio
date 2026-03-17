@@ -1,3 +1,4 @@
+
 export const EMERGENCY_NUMBER = "09456985907";
 
 export const USERS = {
@@ -12,7 +13,7 @@ export const USERS = {
   sample1: {
     id: "sample1",
     password: "spark123",
-    blindName: "Sample User Two",
+    blindName: "Sample User One",
     home: { name: "Home", value: "SM City Baguio, Luneta Hill, Upper Session Road, Baguio City" },
     pclu: { name: "PCLU Agoo La Union", value: "PCLU, Agoo, La Union" },
     csi:  { name: "Agoo Family Hospital", value: "Agoo Family Hospital, Agoo, La Union" }
@@ -20,7 +21,7 @@ export const USERS = {
   sample2: {
     id: "sample2",
     password: "spark123",
-    blindName: "Sample User One",
+    blindName: "Sample User Two",
     home: { name: "Home", value: "SM City Baguio, Luneta Hill, Upper Session Road, Baguio City" },
     pclu: { name: "PCLU Agoo La Union", value: "PCLU, Agoo, La Union" },
     csi:  { name: "Agoo Family Hospital", value: "Agoo Family Hospital, Agoo, La Union" }

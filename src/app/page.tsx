@@ -44,6 +44,16 @@ export default function Home() {
     }, 2000);
   }, [speak]);
 
+  const handleOpenAICamera = useCallback(() => {
+    speak("AI Assistive Camera: Powered by OpenAI.");
+    window.location.href = "openai://";
+    setTimeout(() => {
+      if (document.visibilityState === 'visible') {
+        window.open("https://chatgpt.com", "_blank");
+      }
+    }, 2000);
+  }, [speak]);
+
   const triggerEmergency = useCallback(() => {
     if (showEmergency) return;
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
@@ -121,8 +131,10 @@ export default function Home() {
       setTimeout(() => {
         window.location.href = `tel:${EMERGENCY_NUMBER}`;
       }, 3000);
+    } else if (cmd.includes('open ai camera') || cmd.includes('ai camera')) {
+      handleOpenAICamera();
     }
-  }, [currentUser, handleWhereAmI, handleNavigation, triggerEmergency, showEmergency]);
+  }, [currentUser, handleWhereAmI, handleNavigation, triggerEmergency, showEmergency, handleOpenAICamera]);
 
   const voiceEnabled = (currentUser !== null && currentScreen !== 'user-selection' && currentScreen !== 'blind-login');
   const { isListening: isVoiceListening } = useVoiceCommands({
@@ -273,15 +285,7 @@ export default function Home() {
         {currentScreen === 'landscape' && (
           <div className="pt-16 pb-32 h-full">
             <MainLandscapeScreen 
-              onOpenAI={() => {
-                speak("AI Assistive Camera: Powered by OpenAI.");
-                window.location.href = "openai://";
-                setTimeout(() => {
-                  if (document.visibilityState === 'visible') {
-                    window.open("https://chatgpt.com", "_blank");
-                  }
-                }, 2000);
-              }}
+              onOpenAI={handleOpenAICamera}
               onOpenMaps={() => setCurrentScreen('destination')}
             />
           </div>
