@@ -1,12 +1,11 @@
-
 "use client"
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { listenToLocation, LocationData } from '@/lib/firebase-utils';
 import { useSpeech } from '@/hooks/use-speech';
-import { USERS, UserProfile, Destination } from '@/lib/constants';
+import { USERS, Destination } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
-import { Search, Map, Users, MapPin, Radio, LayoutDashboard, Shield, Bell, BellOff, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Search, Map, MapPin, Radio, LayoutDashboard, Shield, Bell, BellOff, ShieldAlert, ShieldCheck, Clock, AlertTriangle } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { calculateDistance } from '@/lib/geo-utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -22,7 +21,14 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const [isTracking, setIsTracking] = useState(false);
   const [safeZoneType, setSafeZoneType] = useState<'none' | 'home' | 'pclu' | 'csi'>('none');
   const [geofenceRadius] = useState(200); // 200 meters safe radius
+  const [now, setNow] = useState(Date.now());
   const { speak } = useSpeech();
+
+  // Tick for staleness check
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   const accessibleUsers = useMemo(() => {
     const allUsers = Object.values(USERS);
@@ -31,6 +37,11 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   }, [role]);
 
   const currentUserProfile = useMemo(() => USERS[userId as keyof typeof USERS], [userId]);
+
+  const isStale = useMemo(() => {
+    if (!userData) return false;
+    return (now - userData.timestamp) > 60000; // Older than 1 minute
+  }, [userData, now]);
 
   const geofenceStatus = useMemo(() => {
     if (safeZoneType === 'none' || !userData || !currentUserProfile) return 'inactive';
@@ -141,7 +152,17 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
         </div>
       </div>
 
-      {geofenceStatus === 'alert' && (
+      {isStale && (
+        <Alert variant="destructive" className="bg-yellow-500/10 border-yellow-500/50 text-yellow-500 animate-pulse">
+          <AlertTriangle className="h-5 w-5" />
+          <AlertTitle className="font-black uppercase tracking-tighter">Connection Interrupted</AlertTitle>
+          <AlertDescription className="font-bold text-xs">
+            Showing LAST KNOWN LOCATION. User may be offline.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {geofenceStatus === 'alert' && !isStale && (
         <Alert variant="destructive" className="bg-destructive/20 border-destructive animate-pulse">
           <ShieldAlert className="h-5 w-5" />
           <AlertTitle className="font-black uppercase tracking-tighter">Out of Bounds Alert</AlertTitle>
@@ -151,7 +172,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
         </Alert>
       )}
 
-      {geofenceStatus === 'safe' && (
+      {geofenceStatus === 'safe' && !isStale && (
         <Alert className="bg-emerald-500/10 border-emerald-500/50 text-emerald-500">
           <ShieldCheck className="h-5 w-5" />
           <AlertTitle className="font-black uppercase tracking-tighter">Safe Zone Active</AlertTitle>
@@ -162,19 +183,19 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
       )}
 
       {userData ? (
-        <div className="bg-card p-6 rounded-3xl border border-accent/30 space-y-6 animate-in fade-in zoom-in-95 duration-500 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+        <div className={`bg-card p-6 rounded-3xl border transition-all duration-500 space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ${isStale ? 'border-yellow-500/30' : 'border-accent/30'}`}>
           <div className="flex justify-between items-start">
             <div className="space-y-1">
               <h3 className="text-2xl font-black uppercase tracking-tight text-accent leading-none">
                 {userData.blindName}
               </h3>
               <p className="text-[10px] font-black tracking-[0.2em] text-muted-foreground uppercase">
-                Active Session: {userData.userId}
+                {isStale ? 'Backup Data' : 'Active Session'}: {userData.userId}
               </p>
             </div>
-            <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${userData.sharing_status === 'live' ? 'bg-accent/10 border-accent text-accent' : 'bg-muted border-border text-muted-foreground'}`}>
-              <div className={`size-2 rounded-full ${userData.sharing_status === 'live' ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
-              {userData.sharing_status}
+            <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border ${userData.sharing_status === 'live' && !isStale ? 'bg-accent/10 border-accent text-accent' : 'bg-muted border-border text-muted-foreground'}`}>
+              <div className={`size-2 rounded-full ${userData.sharing_status === 'live' && !isStale ? 'bg-accent animate-pulse' : 'bg-gray-500'}`} />
+              {isStale ? 'stale' : userData.sharing_status}
             </div>
           </div>
 
@@ -208,17 +229,20 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
               </div>
             )}
             <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
-              <span className="opacity-40">Sync Time</span>
-              <span className="text-white">{new Date(userData.timestamp).toLocaleTimeString()}</span>
+              <span className="opacity-40 flex items-center gap-1"><Clock className="size-3" /> Sync Time</span>
+              <span className={isStale ? 'text-yellow-500' : 'text-white'}>
+                {new Date(userData.timestamp).toLocaleTimeString()}
+              </span>
             </div>
           </div>
 
           <Button 
             onClick={() => window.open(`https://www.google.com/maps?q=${userData.latitude},${userData.longitude}`, '_blank')}
-            className="w-full h-16 rounded-2xl border-2 border-accent text-accent hover:bg-accent hover:text-accent-foreground font-black uppercase tracking-widest transition-all"
+            className={`w-full h-16 rounded-2xl border-2 font-black uppercase tracking-widest transition-all ${isStale ? 'border-yellow-500 text-yellow-500' : 'border-accent text-accent hover:bg-accent hover:text-accent-foreground'}`}
             variant="outline"
           >
-            <Map className="size-6 mr-2" /> Open Location on Map
+            <Map className="size-6 mr-2" /> 
+            {isStale ? 'Map Last Known Pos' : 'Open Live Map'}
           </Button>
         </div>
       ) : (
