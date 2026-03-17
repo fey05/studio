@@ -45,8 +45,10 @@ export default function Home() {
     speak("Emergency activated. Left side calls emergency contact. Right side cancels.");
 
     if (currentUser && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((pos) => {
+      navigator.geolocation.getCurrentPosition(async (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;
+        // Fetch existing history to avoid overwriting
+        const existingData = await fetchLocation(currentUser.id);
         shareLocation({
           userId: currentUser.id,
           blindName: currentUser.blindName,
@@ -55,7 +57,8 @@ export default function Home() {
           accuracy: accuracy || 0,
           timestamp: Date.now(),
           sharing_status: 'live',
-          is_emergency: true
+          is_emergency: true,
+          history: existingData?.history || []
         });
       });
     }
@@ -236,8 +239,10 @@ export default function Home() {
         }, { enableHighAccuracy: true });
       };
 
-      const handleUnload = () => {
+      const handleUnload = async () => {
         if (currentUser && lastCoordsRef.current) {
+          // Preserve history on unload
+          const existingData = await fetchLocation(currentUser.id);
           shareLocation({
             userId: currentUser.id,
             blindName: currentUser.blindName,
@@ -246,7 +251,8 @@ export default function Home() {
             accuracy: lastCoordsRef.current.acc,
             timestamp: Date.now(),
             sharing_status: 'offline',
-            is_emergency: false
+            is_emergency: false,
+            history: existingData?.history || []
           });
         }
       };
@@ -300,6 +306,9 @@ export default function Home() {
 
     if (currentScreen === 'landscape' || currentScreen === 'intro') {
       if (currentUser) {
+        // Fetch existing history to ensure it's not cleared on logout
+        const existingData = await fetchLocation(currentUser.id);
+        
         shareLocation({
           userId: currentUser.id,
           blindName: currentUser.blindName,
@@ -308,7 +317,8 @@ export default function Home() {
           accuracy: lastCoordsRef.current?.acc || 0,
           timestamp: Date.now(),
           sharing_status: 'offline',
-          is_emergency: false
+          is_emergency: false,
+          history: existingData?.history || []
         });
       }
       
