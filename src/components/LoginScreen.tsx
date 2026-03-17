@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { USERS, UserProfile } from '@/lib/constants';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,8 @@ export function LoginScreen({ onLogin, onBack }: LoginScreenProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [tapCount, setTapCount] = useState(0);
+  const tapTimer = useRef<NodeJS.Timeout | null>(null);
 
   const handleLogin = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -26,15 +28,26 @@ export function LoginScreen({ onLogin, onBack }: LoginScreenProps) {
     }
   };
 
-  const handleDoubleClick = () => {
-    // Automatically login to Guest account on double tap
-    onLogin(USERS.guest);
+  const handleTap = () => {
+    setTapCount(prev => prev + 1);
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    
+    tapTimer.current = setTimeout(() => {
+      setTapCount(0);
+    }, 500); // Reset after 500ms of inactivity
   };
+
+  useEffect(() => {
+    if (tapCount === 3) {
+      onLogin(USERS.guest);
+      setTapCount(0);
+    }
+  }, [tapCount, onLogin]);
 
   return (
     <div 
       className="flex flex-col items-center justify-center h-full px-8 text-center bg-background"
-      onDoubleClick={handleDoubleClick}
+      onClick={handleTap}
       suppressHydrationWarning
     >
       <button onClick={onBack} className="absolute top-8 left-8 p-4 text-muted-foreground hover:text-white transition-colors">
@@ -52,6 +65,7 @@ export function LoginScreen({ onLogin, onBack }: LoginScreenProps) {
         onSubmit={handleLogin} 
         className="w-full max-w-sm space-y-4"
         suppressHydrationWarning
+        onClick={(e) => e.stopPropagation()} // Prevent tap counter from triggering on form interaction
       >
         <Input 
           placeholder="User ID" 
@@ -75,7 +89,7 @@ export function LoginScreen({ onLogin, onBack }: LoginScreenProps) {
       </form>
 
       <div className="mt-12 space-y-4 text-[10px] font-black uppercase tracking-widest text-muted-foreground/40">
-        <p>Double-tap screen to login as Guest</p>
+        <p>Triple-tap screen to login as Guest</p>
       </div>
     </div>
   );

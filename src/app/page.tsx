@@ -273,7 +273,7 @@ export default function Home() {
     if (showEmergency || currentScreen === 'user-selection') return;
     longPressTimer.current = setTimeout(() => {
       triggerEmergency();
-    }, 2000);
+    }, 3000);
   };
 
   const handleTouchEnd = () => {

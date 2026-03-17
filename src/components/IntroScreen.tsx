@@ -16,7 +16,7 @@ export function IntroScreen({ user, speak }: IntroScreenProps) {
       The upper left button repeats instructions.
       The upper middle button stops speech.
       The upper right button goes back.
-      Long-press anywhere for 2 seconds to trigger emergency mode.
+      Long-press anywhere for 3 seconds to trigger emergency mode.
       In emergency mode: the left side calls your caretaker, the right side cancels.
       Please rotate your phone to landscape mode to begin.
     `;
