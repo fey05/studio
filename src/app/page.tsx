@@ -131,7 +131,7 @@ export default function Home() {
       setTimeout(() => {
         window.location.href = `tel:${EMERGENCY_NUMBER}`;
       }, 3000);
-    } else if (cmd.includes('open ai camera') || cmd.includes('ai camera')) {
+    } else if (cmd.includes('open ai camera')) {
       handleOpenAICamera();
     }
   }, [currentUser, handleWhereAmI, handleNavigation, triggerEmergency, showEmergency, handleOpenAICamera]);
