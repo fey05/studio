@@ -20,7 +20,7 @@ export function MainLandscapeScreen({ onOpenAI, onOpenMaps }: MainLandscapeScree
         </div>
         <div className="text-center px-4 max-w-xs">
           <h3 className="text-3xl font-black tracking-tighter uppercase text-primary glow-text-primary leading-none">
-            AI Assistive Camera
+            AI Assistive camera
           </h3>
           <p className="text-primary/70 text-xs font-black tracking-widest uppercase mt-3">
             Powered by OpenAI

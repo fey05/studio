@@ -94,7 +94,7 @@ export default function Home() {
   }, [speak]);
 
   const handleOpenAICamera = useCallback(() => {
-    speak("Opening AI camera.");
+    speak("Opening AI Assistive camera.");
     window.location.href = "openai://";
     setTimeout(() => {
       if (document.visibilityState === 'visible') {
@@ -335,7 +335,7 @@ export default function Home() {
     if (currentScreen === 'intro' && orientation === 'landscape') {
       setCurrentScreen('landscape');
       setStatus('Landscape ready.');
-      speak("Landscape mode. Left side: Open AI camera. Right side: Maps Navigation.");
+      speak("Landscape mode. Left side: AI Assistive camera. Right side: Maps Navigation.");
     } else if (currentScreen === 'landscape' && orientation === 'portrait') {
       setCurrentScreen('intro');
     }
