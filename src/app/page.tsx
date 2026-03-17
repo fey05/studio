@@ -215,8 +215,8 @@ export default function Home() {
           const existingData = await fetchLocation(currentUser.id);
           let history: HistoryPoint[] = existingData?.history || [];
 
-          // Log history every 15 minutes
-          if (now - lastHistoryTimestampRef.current >= HISTORY_INTERVAL) {
+          // Log history every 15 minutes (or on first track)
+          if (lastHistoryTimestampRef.current === 0 || now - lastHistoryTimestampRef.current >= HISTORY_INTERVAL) {
             history = [{ latitude, longitude, timestamp: now }, ...history].slice(0, 5);
             lastHistoryTimestampRef.current = now;
           }
@@ -235,7 +235,7 @@ export default function Home() {
           });
 
           if (status === 'live' && !showEmergency) {
-            setStatus(`Auto-sync: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
+            setStatus(`Location Active: ${latitude.toFixed(2)}, ${longitude.toFixed(2)}`);
           }
         }, (err) => {
           console.warn("Location update failed", err);
@@ -262,7 +262,8 @@ export default function Home() {
 
       window.addEventListener('beforeunload', handleUnload);
 
-      track();
+      // Perform initial track immediately
+      track('live');
       interval = setInterval(() => track('live'), 5000);
 
       return () => {
@@ -273,7 +274,7 @@ export default function Home() {
   }, [currentUser, currentScreen, showEmergency]);
 
   const handleTouchStart = () => {
-    if (showEmergency || currentScreen === 'user-selection') return;
+    if (showEmergency || currentScreen === 'user-selection' || currentScreen === 'blind-login') return;
     longPressTimer.current = setTimeout(() => {
       triggerEmergency();
     }, 3000);

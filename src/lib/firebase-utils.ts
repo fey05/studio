@@ -93,11 +93,17 @@ function saveMockSession(userId: string, data: LocationData) {
 
 export async function shareLocation(data: LocationData) {
   if (!db) {
-    const existing = getMockSessions()[data.userId];
-    const updated = {
+    // For the mock, we fetch the existing session to preserve the history 
+    // if it wasn't provided in the new data object.
+    const sessions = getMockSessions();
+    const existing = sessions[data.userId];
+    
+    const updated: LocationData = {
       ...data,
-      history: data.history || existing?.history || []
+      history: data.history || existing?.history || [],
+      timestamp: Date.now()
     };
+    
     saveMockSession(data.userId, updated);
     return;
   }
@@ -115,7 +121,7 @@ export async function shareLocation(data: LocationData) {
 
 export function listenToLocation(userId: string, callback: (data: LocationData | null) => void) {
   if (!db) {
-    // Initial call from shared storage
+    // Immediate initial call
     callback(getMockSessions()[userId] || null);
 
     // Poll localStorage for updates from other tabs
@@ -124,17 +130,16 @@ export function listenToLocation(userId: string, callback: (data: LocationData |
       const session = sessions[userId];
       
       if (session) {
-        // Only the mock listener adds a tiny bit of "jitter" for live visual feedback
+        // We only add jitter locally for 'live' sessions to show visual movement
         if (session.sharing_status === 'live') {
-          const updated = {
+          const jittered = {
             ...session,
-            latitude: session.is_emergency ? session.latitude : session.latitude + (Math.random() * 0.00005 - 0.000025),
-            longitude: session.is_emergency ? session.longitude : session.longitude + (Math.random() * 0.00005 - 0.000025),
-            timestamp: Date.now(),
-            battery_level: Math.max(0, (session.battery_level || 100) - 0.001)
+            // Only jitter if not in emergency for clarity
+            latitude: session.is_emergency ? session.latitude : session.latitude + (Math.random() * 0.00004 - 0.00002),
+            longitude: session.is_emergency ? session.longitude : session.longitude + (Math.random() * 0.00004 - 0.00002),
+            timestamp: Date.now(), // Refresh local timestamp to prevent stale UI
           };
-          // Don't savejitter back to storage to avoid infinite ping-pong, just callback
-          callback(updated);
+          callback(jittered);
         } else {
           callback(session);
         }
