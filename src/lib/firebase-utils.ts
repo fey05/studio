@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getDatabase, ref, set, onValue, serverTimestamp, get } from 'firebase/database';
+import { USERS } from './constants';
 
 /**
  * PASTE YOUR FIREBASE CONFIG HERE
@@ -47,16 +48,28 @@ export type LocationData = {
 };
 
 // Internal registry for prototype mock sessions
+// Pre-populate with USERS to ensure Caretaker sees data immediately
 const mockSessions: Record<string, LocationData> = {};
+
+// Initialize mock data from constants
+Object.values(USERS).forEach(user => {
+  mockSessions[user.id] = {
+    userId: user.id,
+    blindName: user.blindName,
+    latitude: user.home.lat,
+    longitude: user.home.lng,
+    accuracy: 10,
+    timestamp: Date.now(),
+    sharing_status: 'offline',
+    battery_level: 85,
+    is_emergency: false,
+    history: []
+  };
+});
 
 export async function shareLocation(data: LocationData) {
   if (!db) {
-    // Maintain mock history
     const existing = mockSessions[data.userId];
-    const newHistory = [...(existing?.history || [])];
-    
-    // In live mode, we don't always append history. 
-    // page.tsx handles when to push to history by providing it in the 'data' object.
     mockSessions[data.userId] = {
       ...data,
       timestamp: Date.now(),

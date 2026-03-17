@@ -41,7 +41,8 @@ interface CaretakerModeProps {
 export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
   const [userId, setUserId] = useState(role === 'caretaker' ? 'feyha' : 'guest');
   const [userData, setUserData] = useState<LocationData | null>(null);
-  const [isTracking, setIsTracking] = useState(false);
+  // Default to true so it starts tracking immediately on selection
+  const [isTracking, setIsTracking] = useState(true);
   const [safeZoneType, setSafeZoneType] = useState<'none' | 'home' | 'pclu' | 'csi'>('none');
   const [geofenceRadius] = useState(200);
   const [now, setNow] = useState(Date.now());
@@ -132,7 +133,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
 
   return (
     <div className="h-full flex flex-col p-6 space-y-6 overflow-y-auto pb-24 bg-background">
-      {/* EMERGENCY OVERLAY FOR CARETAKER */}
       {userData?.is_emergency && isActuallyOnline && (
         <div className="fixed inset-0 z-[100] bg-destructive animate-pulse flex flex-col items-center justify-center p-8 text-center space-y-8">
           <div className="w-32 h-32 rounded-full bg-white flex items-center justify-center shadow-[0_0_50px_rgba(255,255,255,0.8)]">
@@ -152,7 +152,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
             <Button 
               variant="outline" 
               className="h-20 border-white text-white hover:bg-white/10 text-xl font-black rounded-3xl"
-              onClick={() => window.location.href = `tel:${USERS[userId as keyof typeof USERS]?.id === 'feyha' ? '09456985907' : '09456985907'}`}
+              onClick={() => window.location.href = `tel:${EMERGENCY_NUMBER}`}
             >
               <PhoneCall className="size-6 mr-2" /> CALL USER
             </Button>
@@ -176,7 +176,7 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
             <div className="flex gap-2">
               <Select 
                 value={userId} 
-                onValueChange={(val) => { setUserId(val); setIsTracking(false); setSafeZoneType('none'); }}
+                onValueChange={(val) => { setUserId(val); setIsTracking(true); setSafeZoneType('none'); }}
                 disabled={role === 'caretaker'}
               >
                 <SelectTrigger className="h-14 bg-card border-border rounded-xl font-bold flex-1 text-lg">
@@ -328,7 +328,6 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
             </Button>
           </div>
 
-          {/* MOVEMENT HISTORY SECTION */}
           <div className="bg-card rounded-3xl border border-border overflow-hidden shadow-lg">
             <div className="bg-accent/5 p-4 border-b border-border flex items-center justify-between">
               <h3 className="text-xs font-black uppercase tracking-widest text-accent flex items-center gap-2">
@@ -372,10 +371,10 @@ export function CaretakerMode({ onBack, role }: CaretakerModeProps) {
           </div>
           <div className="space-y-1">
             <p className="text-lg font-black uppercase tracking-[0.1em]">
-              {isTracking ? 'Awaiting Data...' : 'System Ready'}
+              {isTracking ? 'Searching for User...' : 'System Ready'}
             </p>
             <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              {isTracking ? 'Listening for Firebase updates' : 'Select a user and tap track'}
+              {isTracking ? 'Syncing coordinates via Firebase' : 'Select a user to begin tracking'}
             </p>
           </div>
         </div>
